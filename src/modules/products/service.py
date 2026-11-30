@@ -25,9 +25,9 @@ class ProductService:
         return await self.repository.delete(id)
 
 
-    async def find_by_id(self, id: int) -> List[Product]:
+    async def find_by_id(self, id: int) -> Product:
         return await self.repository.find_by_id(id)
 
 
-    async def find_by_name(self, name: str):
+    async def find_by_name(self, name: str) -> List[Product]:
         return await self.repository.find_by_name(name)
