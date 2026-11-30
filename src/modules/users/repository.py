@@ -1,7 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_, and_, func
 from typing import List
-from fastapi import HTTPException
 from src.core.exceptions import NotFoundException
 
 from .entity import User
@@ -70,7 +69,7 @@ class UserRepository:
         model = result.scalar_one_or_none()
 
         if not model:
-            raise HTTPException(detail="User not found", status_code=404)
+            raise NotFoundException
 
         return User(
             id=model.id,
@@ -98,7 +97,7 @@ class UserRepository:
     async def update_user(self, user_id: int, name: str, email: str) -> User:
         model = await self.session.get(UserModel, user_id)
         if not model:
-            raise HTTPException(detail="User not found", status_code=404)
+            raise NotFoundException
 
         model.name = name
         model.email = email
