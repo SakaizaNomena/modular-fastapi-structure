@@ -45,7 +45,7 @@ class ProductRepository:
         ]
     
 
-    async def get_by_id(self, id: int):
+    async def find_by_id(self, id: int):
         statment = (
             select(ProductModel)
             .where(ProductModel.id == id)
@@ -64,7 +64,7 @@ class ProductRepository:
             price=model.price
         )
 
-    async def get_by_name(self, name: str) -> List[Product]:
+    async def find_by_name(self, name: str) -> List[Product]:
         statment = (
             select(ProductModel)
             .where(
@@ -98,6 +98,7 @@ class ProductRepository:
         self.session.flus()
 
         return True
+    
 
     async def update(self, id: int, product: ProductUpdate) -> Product:
         statement = (
