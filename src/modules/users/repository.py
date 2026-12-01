@@ -44,7 +44,6 @@ class UserRepository:
 
 
     async def find_by_name(self, name: str, offset: int = 0, limit: int = 10) -> User | None: 
-
         statment = select(UserModel).offset(offset).limit(limit).where(UserModel.name == name)
 
         result = await self.session.execute(statment)

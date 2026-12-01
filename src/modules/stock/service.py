@@ -1,4 +1,4 @@
-class stockService:
+class StockService:
     def __init__(self, repository):
         self.repository = repository
 
