@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    APP_NAME: str = "My FastAPI"
+    APP_NAME: str = "CO FARMA IB"
     DEBUG: bool = False
 
     DATABASE_URL: str = "sqlite+aiosqlite:///./database.db"
