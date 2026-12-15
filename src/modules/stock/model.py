@@ -7,6 +7,7 @@ from src.database.base import Base
 
 if TYPE_CHECKING:
     from src.modules.categories.model import CategoryModel
+    from src.modules.products.model import ProductModel
 
 
 class StockModel(Base):
@@ -14,8 +15,10 @@ class StockModel(Base):
     __tablename__ = "stocks"
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
-    name: Mapped[str] = mapped_column(String)
+    remark: Mapped[str | None] = mapped_column(String)
     count: Mapped[int] = mapped_column(Integer)
     category_id: Mapped[int] = mapped_column(ForeignKey("categories.id"))
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
 
     category: Mapped["CategoryModel"] = relationship(back_populates="stocks")
+    product: Mapped["ProductModel"] = relationship(back_populates="stocks")

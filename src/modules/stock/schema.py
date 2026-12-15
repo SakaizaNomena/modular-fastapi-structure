@@ -4,19 +4,22 @@ from pydantic import BaseModel
 
 
 class StockCreate(BaseModel):
-    name: str
+    remark: Optional[str] = None
     count: int
     category_id: int
+    product_id: int
 
 
 class StockResponse(BaseModel):
     id: int
-    name: str
+    remark: Optional[str] = None
     count: int
     category_id: int
+    product_id: int
 
 
 class StockUpdate(BaseModel):
-    name: Optional[str] = None
+    remark: Optional[str] = None
     count: Optional[int] = None
     category_id: Optional[int] = None
+    product_id: Optional[int] = None

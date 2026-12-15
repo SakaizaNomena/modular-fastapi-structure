@@ -2,7 +2,8 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.session import get_db
-
+from src.modules.categories.repository import CategoryRepository
+from src.modules.products.repository import ProductRepository
 
 from .repository import StockRepository
 from .service import StockService
@@ -11,7 +12,8 @@ from .service import StockService
 def stock_service(
     session: AsyncSession = Depends(get_db)
 ):
-    repository = StockRepository(session)
-
-    return StockService(repository)
-
+    return StockService(
+        StockRepository(session),
+        CategoryRepository(session),
+        ProductRepository(session),
+    )

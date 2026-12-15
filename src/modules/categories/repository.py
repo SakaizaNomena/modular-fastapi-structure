@@ -41,6 +41,23 @@ class CategoryRepository:
 
         return [self._to_entity(model) for model in models]
 
+    async def exists(self, id: int) -> bool:
+        result = await self.session.execute(
+            select(CategoryModel.id).where(CategoryModel.id == id)
+        )
+
+        return result.scalar_one_or_none() is not None
+
+    async def exists_by_nom(self, nom: str, exclude_id: int | None = None) -> bool:
+        statement = select(CategoryModel.id).where(CategoryModel.nom == nom)
+
+        if exclude_id is not None:
+            statement = statement.where(CategoryModel.id != exclude_id)
+
+        result = await self.session.execute(statement)
+
+        return result.scalar_one_or_none() is not None
+
     async def find_by_id(self, id: int) -> Category:
         model = await self.session.get(CategoryModel, id)
 

@@ -19,16 +19,18 @@ class StockRepository:
     def _to_entity(model: StockModel) -> Stock:
         return Stock(
             id=model.id,
-            name=model.name,
+            remark=model.remark,
             count=model.count,
             category_id=model.category_id,
+            product_id=model.product_id,
         )
 
     async def create(self, stock: Stock) -> Stock:
         model = StockModel(
-            name=stock.name,
+            remark=stock.remark,
             count=stock.count,
             category_id=stock.category_id,
+            product_id=stock.product_id,
         )
 
         self.session.add(model)
@@ -66,12 +68,14 @@ class StockRepository:
         if not model:
             raise NotFoundException
 
-        if stock.name is not None:
-            model.name = stock.name
+        if "remark" in stock.model_fields_set:
+            model.remark = stock.remark
         if stock.count is not None:
             model.count = stock.count
         if stock.category_id is not None:
             model.category_id = stock.category_id
+        if stock.product_id is not None:
+            model.product_id = stock.product_id
 
         await self.session.flush()
 

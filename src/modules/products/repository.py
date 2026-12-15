@@ -21,12 +21,14 @@ class ProductRepository:
             id=model.id,
             name=model.name,
             price=model.price,
+            user_id=model.user_id,
         )
 
     async def create(self, product: Product) -> Product:
         model = ProductModel(
             name=product.name,
-            price=product.price
+            price=product.price,
+            user_id=product.user_id,
         )
 
         self.session.add(model)
@@ -45,6 +47,13 @@ class ProductRepository:
         models = result.scalars().all()
 
         return [self._to_entity(model) for model in models]
+
+    async def exists(self, id: int) -> bool:
+        result = await self.session.execute(
+            select(ProductModel.id).where(ProductModel.id == id)
+        )
+
+        return result.scalar_one_or_none() is not None
 
     async def find_by_id(self, id: int) -> Product:
         statement = (
@@ -106,6 +115,8 @@ class ProductRepository:
             model.name = product.name
         if product.price is not None:
             model.price = product.price
+        if product.user_id is not None:
+            model.user_id = product.user_id
 
         await self.session.flush()
 

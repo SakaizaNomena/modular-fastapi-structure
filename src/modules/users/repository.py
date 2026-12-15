@@ -33,6 +33,23 @@ class UserRepository:
 
         return self._to_entity(model)
 
+    async def exists(self, user_id: int) -> bool:
+        result = await self.session.execute(
+            select(UserModel.id).where(UserModel.id == user_id)
+        )
+
+        return result.scalar_one_or_none() is not None
+
+    async def exists_by_email(self, email: str, exclude_id: int | None = None) -> bool:
+        statement = select(UserModel.id).where(UserModel.email == email)
+
+        if exclude_id is not None:
+            statement = statement.where(UserModel.id != exclude_id)
+
+        result = await self.session.execute(statement)
+
+        return result.scalar_one_or_none() is not None
+
     async def find_by_id(self, user_id: int) -> User | None:
         model = await self.session.get(UserModel, user_id)
 
