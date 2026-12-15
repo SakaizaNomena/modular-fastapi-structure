@@ -1,6 +1,8 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, and_, func
 from typing import List
+
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.core.exceptions import NotFoundException
 
 from .entity import User
@@ -12,8 +14,15 @@ class UserRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def create(self, user: User) -> User:
+    @staticmethod
+    def _to_entity(model: UserModel) -> User:
+        return User(
+            id=model.id,
+            name=model.name,
+            email=model.email,
+        )
 
+    async def create(self, user: User) -> User:
         model = UserModel(
             name=user.name,
             email=user.email
@@ -22,65 +31,49 @@ class UserRepository:
         self.session.add(model)
         await self.session.flush()
 
-        return User(
-            id=model.id,
-            name=model.name,
-            email=model.email
-        )
-    
+        return self._to_entity(model)
 
     async def find_by_id(self, user_id: int) -> User | None:
-
         model = await self.session.get(UserModel, user_id)
 
         if not model:
             raise NotFoundException
 
-        return User(
-            id=model.id,
-            name=model.name,
-            email=model.email
+        return self._to_entity(model)
+
+    async def find_by_name(self, name: str, offset: int = 0, limit: int = 10) -> User | None:
+        statement = (
+            select(UserModel)
+            .offset(offset)
+            .limit(limit)
+            .where(UserModel.name == name)
         )
 
-
-    async def find_by_name(self, name: str, offset: int = 0, limit: int = 10) -> User | None: 
-        statment = select(UserModel).offset(offset).limit(limit).where(UserModel.name == name)
-
-        result = await self.session.execute(statment)
+        result = await self.session.execute(statement)
 
         model = result.scalar_one_or_none()
 
         if not model:
             raise NotFoundException
 
-        return User(
-            id=model.id,
-            name=model.name,
-            email=model.email
-        )
-    
+        return self._to_entity(model)
 
     async def find_by_email(self, email: str, offset: int = 0, limit: int = 10) -> User | None:
-        statment = (
+        statement = (
             select(UserModel)
             .offset(offset)
             .limit(limit)
             .where(UserModel.email == email)
         )
 
-        result = await self.session.execute(statment)
+        result = await self.session.execute(statement)
 
         model = result.scalar_one_or_none()
 
         if not model:
             raise NotFoundException
 
-        return User(
-            id=model.id,
-            email=model.email,
-            name=model.name
-        )
-
+        return self._to_entity(model)
 
     async def find_all(self, skip: int = 0, limit: int = 10) -> List[User]:
         statement = (
@@ -91,12 +84,8 @@ class UserRepository:
 
         result = await self.session.execute(statement)
         models = result.scalars().all()
-        
-        return [
-            User(id=m.id, name=m.name, email=m.email)
-            for m in models
-        ]
 
+        return [self._to_entity(model) for model in models]
 
     async def update_user(self, user_id: int, name: str | None = None, email: str | None = None) -> User:
         model = await self.session.get(UserModel, user_id)
@@ -110,13 +99,7 @@ class UserRepository:
 
         await self.session.flush()
 
-        return User(
-            id=model.id,
-            email=model.email,
-            name=model.name
-        )
-
-
+        return self._to_entity(model)
 
     async def delete_user(self, user_id: int) -> bool:
         model = await self.session.get(UserModel, user_id)
@@ -127,25 +110,24 @@ class UserRepository:
         await self.session.flush()
 
         return True
-    
 
     async def find_by_email_or_name(self, name: str, email: str, offset: int = 0, limit: int = 10) -> List[User] | List:
-        statement = select(UserModel).offset(offset).limit(limit).where(
-            or_(
-                UserModel.name.ilike(f"%{name}%"),
-                UserModel.email.ilike(f"%{email}%")
+        statement = (
+            select(UserModel)
+            .offset(offset)
+            .limit(limit)
+            .where(
+                or_(
+                    UserModel.name.ilike(f"%{name}%"),
+                    UserModel.email.ilike(f"%{email}%")
+                )
             )
         )
 
         result = await self.session.execute(statement)
         models = result.scalars().all()
 
-        return [
-            User(id=m.id, name=m.name, email=m.email)
-            for m in models
-        ]
-
-
+        return [self._to_entity(model) for model in models]
 
     async def get_count_all_user(self) -> int:
         statement = select(func.count()).select_from(UserModel)
@@ -154,23 +136,20 @@ class UserRepository:
 
         return result.scalar_one()
 
-
-
     async def find_by_email_and_name(self, name: str, email: str, offset: int = 0, limit: int = 10) -> List[User] | List:
-        statement = select(UserModel).offset(offset).limit(limit).where(
-            and_(
-                UserModel.name.ilike(f"%{name}%"),
-                UserModel.email.ilike(f"%{email}%")
+        statement = (
+            select(UserModel)
+            .offset(offset)
+            .limit(limit)
+            .where(
+                and_(
+                    UserModel.name.ilike(f"%{name}%"),
+                    UserModel.email.ilike(f"%{email}%")
+                )
             )
         )
 
         result = await self.session.execute(statement)
         models = result.scalars().all()
 
-        return [
-            User(id=m.id, name=m.name, email=m.email)
-            for m in models
-        ]
-        
-
-    
+        return [self._to_entity(model) for model in models]

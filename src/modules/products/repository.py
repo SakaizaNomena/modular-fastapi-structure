@@ -1,86 +1,77 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from src.core.exceptions import NotFoundException
-from src.modules.products.entity import Product
-from src.modules.products.model import ProductModel
-from sqlalchemy import select, or_, and_, func
 from typing import List
 
-from src.modules.products.schema import ProductUpdate
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.exceptions import NotFoundException
+
+from .entity import Product
+from .model import ProductModel
+from .schema import ProductUpdate
+
 
 class ProductRepository:
 
     def __init__(self, session: AsyncSession):
         self.session = session
 
+    @staticmethod
+    def _to_entity(model: ProductModel) -> Product:
+        return Product(
+            id=model.id,
+            name=model.name,
+            price=model.price,
+        )
+
     async def create(self, product: Product) -> Product:
         model = ProductModel(
-            name = product.name,
-            price = product.price
+            name=product.name,
+            price=product.price
         )
 
         self.session.add(model)
         await self.session.flush()
 
-        return Product(
-            id=model.id,
-            name=model.name,
-            price=model.price
-        )
-
-
+        return self._to_entity(model)
 
     async def find_all(self, offset: int = 0, limit: int = 10) -> List[Product]:
-        statment = (
+        statement = (
             select(ProductModel)
             .offset(offset)
             .limit(limit)
         )
 
-        result = await self.session.execute(statment)
+        result = await self.session.execute(statement)
         models = result.scalars().all()
 
-        return [
-            Product(id=m.id, name=m.name, price=m.price)
-            for m in models
-        ]
-    
+        return [self._to_entity(model) for model in models]
 
-    async def find_by_id(self, id: int):
-        statment = (
+    async def find_by_id(self, id: int) -> Product:
+        statement = (
             select(ProductModel)
             .where(ProductModel.id == id)
         )
 
-        result = await self.session.execute(statment)
-        model  = result.scalar_one_or_none()
+        result = await self.session.execute(statement)
+        model = result.scalar_one_or_none()
 
         if not model:
             raise NotFoundException
 
-        
-        return Product(
-            id=model.id,
-            name=model.name,
-            price=model.price
-        )
+        return self._to_entity(model)
 
     async def find_by_name(self, name: str) -> List[Product]:
-        statment = (
+        statement = (
             select(ProductModel)
             .where(
                 ProductModel.name.ilike(f"%{name}%")
             )
         )
 
-        result = await self.session.execute(statment)
-
+        result = await self.session.execute(statement)
         models = result.scalars().all()
 
-        return [
-            Product(id=m.id, name=m.name, price=m.price)
-            for m in models
-        ]
-
+        return [self._to_entity(model) for model in models]
 
     async def delete(self, id: int) -> bool:
         statement = (
@@ -89,7 +80,7 @@ class ProductRepository:
         )
 
         result = await self.session.execute(statement)
-        model  = result.scalar_one_or_none()
+        model = result.scalar_one_or_none()
 
         if not model:
             raise NotFoundException
@@ -98,7 +89,6 @@ class ProductRepository:
         await self.session.flush()
 
         return True
-    
 
     async def update(self, id: int, product: ProductUpdate) -> Product:
         statement = (
@@ -107,7 +97,7 @@ class ProductRepository:
         )
 
         result = await self.session.execute(statement)
-        model  = result.scalar_one_or_none()
+        model = result.scalar_one_or_none()
 
         if not model:
             raise NotFoundException
@@ -119,9 +109,4 @@ class ProductRepository:
 
         await self.session.flush()
 
-        return Product(
-            id=model.id,
-            name=model.name,
-            price=model.price
-        )
-
+        return self._to_entity(model)
