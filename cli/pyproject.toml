@@ -1,0 +1,29 @@
+[project]
+name = "modular-api-cli"
+version = "0.1.1"
+description = "Scaffolding CLI for modular FastAPI projects"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "jinja2>=3.1",
+    "typer>=0.15",
+]
+
+[project.scripts]
+modular = "modular_api_cli.main:app"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "modular_api_cli"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

@@ -1,0 +1,260 @@
+# {{ project_name }}
+
+API FastAPI modulaire generee par `modular-api-cli`.
+
+## Demarrage
+
+```bash
+uv sync
+uv run fastapi dev main.py
+```
+
+L'API est exposee sous `/api/v1`, avec un endpoint de sante sur `/health`.
+
+## Base de donnees
+
+Les migrations Alembic sont appliquees automatiquement au demarrage lorsque
+`AUTO_MIGRATE=true`.
+
+```bash
+modular make:db --migrate
+modular make:migration "add post module"
+modular migrate
+modular rollback 1
+```
+
+## Commandes
+
+```bash
+modular list
+```
+
+`modular list` affiche toutes les commandes avec un exemple. Utilise
+`modular <commande> --help` pour le detail des options.
+
+## Generer du code
+
+```bash
+modular make:module post --field title:str --field body:text?
+modular make:auth
+modular make:email
+modular make:upload
+modular make:cache
+modular make:queue
+modular make:seed
+modular make:docker
+modular make:admin
+```
+
+### Types de champs
+
+| Type | Exemple | Rendu SQLAlchemy / Python |
+| --- | --- | --- |
+| `str` | `title:str(120)` | `String(120)` / `str` |
+| `text` | `body:text` | `Text` / `str` |
+| `int` | `views:int` | `Integer` / `int` |
+| `float` | `rating:float` | `Float` / `float` |
+| `bool` | `published:bool` | `Boolean` / `bool` |
+| `date` | `published_on:date` | `Date` / `date` |
+| `datetime` | `starts_at:datetime` | `DateTime(timezone=True)` / `datetime` |
+| `uuid` | `external_id:uuid` | `Uuid` / `UUID` |
+| `decimal` | `price:decimal` | `Numeric(10, 2)` / `Decimal` |
+| `json` | `meta:json?` | `JSON` / `dict[str, Any]` |
+| `enum` | `status:enum(draft|published)` | `String(50)` / `Literal[...]` |
+
+Ajoute `?` au type pour rendre le champ nullable : `body:text?`.
+
+### Contraintes et valeurs par defaut
+
+```bash
+modular make:module product \
+  --field "sku:str(64):unique:index" \
+  --field price:decimal \
+  --field external_id:uuid \
+  --field "meta:json?" \
+  --field "status:enum(draft|published):default=draft" \
+  --field "published:bool:default=false"
+```
+
+- `unique` ajoute une contrainte d'unicite; les conflits renvoient `409`.
+- `index` ajoute un index.
+- `default=` est repris par le modele SQLAlchemy et le schema de creation.
+- Les valeurs par defaut sont supportees pour `str`, `text`, `enum`, `int`,
+  `float`, `decimal` et `bool`. Pour `enum`, la valeur doit faire partie des
+  choix.
+- Un champ `enum` est stocke en `String` avec un type Pydantic `Literal`; aucune
+  contrainte CHECK n'est ajoutee en base.
+- Les champs `json` ne sont pas filtrables par query string.
+- Les listes exposent `?offset=0&limit=10&search=foo&sort=-id` et des filtres
+  exacts par champ, par exemple `?status=draft&price=19.99`.
+
+## Auth
+
+`make:auth` genere les modules `users`, `roles` et `auth`, avec JWT,
+hashing Argon2, le role `user` et les endpoints :
+
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `GET /api/v1/auth/me`
+- `GET /api/v1/users/me`
+
+Les routes `/api/v1/roles/` sont reservees aux administrateurs (CRUD complet).
+
+## Email
+
+`make:email` genere `src/core/email.py`, ses tests et les variables SMTP dans
+`.env` / `.env.example` :
+
+```bash
+modular make:email
+```
+
+Variables disponibles : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
+`SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_USE_SSL` et
+`SMTP_TIMEOUT`. Activer `SMTP_STARTTLS` ou `SMTP_USE_SSL`, pas les deux.
+
+```python
+from src.core.email import EmailService
+
+await EmailService().send_email(
+    to="user@example.com",
+    subject="Hello",
+    body="Message",
+    html="<p>Message</p>",
+)
+```
+
+## Upload
+
+`make:upload` genere `src/core/storage.py` et ses tests. Le backend par defaut
+est local (`uploads/`, ignore par git) :
+
+```bash
+modular make:upload
+modular make:upload --backend s3
+```
+
+Variables : `UPLOAD_BACKEND`, `UPLOAD_DIR`, `UPLOAD_BASE_URL`,
+`UPLOAD_MAX_SIZE_MB`, `UPLOAD_ALLOWED_EXTENSIONS`. Pour S3 :
+`S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`,
+`S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL`.
+
+```python
+from fastapi.staticfiles import StaticFiles
+from src.core.storage import StorageService
+
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
+
+stored = await StorageService().save(
+    b"...",
+    "photo.png",
+    content_type="image/png",
+)
+print(stored.url)
+```
+
+## Cache Redis
+
+`make:cache` genere `src/core/cache.py`, ses tests et les variables Redis dans
+`.env` / `.env.example` :
+
+```bash
+modular make:cache
+```
+
+Variables : `REDIS_URL`, `CACHE_PREFIX`, `CACHE_DEFAULT_TTL`,
+`CACHE_ENABLED`. `CACHE_DEFAULT_TTL=0` desactive l'expiration et
+`CACHE_ENABLED=false` transforme les operations en no-op.
+
+```python
+from src.core.cache import CacheService
+
+cache = CacheService()
+
+await cache.set("user:1", "Alice", ttl=60)
+value = await cache.get("user:1")
+await cache.set_json("profile:1", {"name": "Alice"})
+profile = await cache.get_json("profile:1")
+```
+
+## Seed
+
+`make:seed` genere `src/database/seed.py` et ses tests. Le script remplit les
+tables vides avec des donnees de demonstration et ignore les tables deja
+remplies :
+
+```bash
+modular make:seed
+uv run python -m src.database.seed
+```
+
+## Queue
+
+`make:queue` genere `src/core/queue.py`, `src/worker.py` et ses tests. Le
+service utilise `REDIS_URL` et `arq`, et les jobs sont envoyes vers
+`QUEUE_NAME` :
+
+```bash
+modular make:queue
+uv run arq src.worker.WorkerSettings
+```
+
+```python
+from src.core.queue import QueueService
+
+job_id = await QueueService().enqueue("example_task", "hello")
+```
+
+Variables : `REDIS_URL`, `QUEUE_NAME`, `QUEUE_ENABLED`. Le worker expose les
+taches `ping` et `example_task` comme exemples.
+
+## Docker
+
+`make:docker` genere `Dockerfile`, `.dockerignore` et `docker-compose.yml` :
+
+```bash
+modular make:docker
+docker compose up --build
+```
+
+La base de donnees est detectee depuis `DATABASE_URL` dans `.env`. Les services
+PostgreSQL/MySQL/MariaDB et Redis (si `make:cache` ou `make:queue` a ete
+utilise) sont ajoutes avec healthcheck et volumes. Les fichiers locaux de `make:upload` sont montes
+dans un volume `uploads`.
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+Les tests utilisent SQLite par defaut. Pour les lancer sur une autre base :
+
+```bash
+TEST_DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/db" \
+  uv run pytest
+```
+
+## Qualite
+
+```bash
+uv run ruff check .
+uv run pre-commit install
+```
+
+## Diagnostic
+
+```bash
+modular doctor
+```
+
+La commande verifie le projet, la base, `.env`, le `.venv`, les dependances
+et l'etat des migrations.
+
+## Mise a jour de l'outillage
+
+```bash
+modular upgrade
+```
+
+La commande ajoute les outils manquants sans ecraser les fichiers existants.

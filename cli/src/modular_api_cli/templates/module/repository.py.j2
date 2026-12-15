@@ -1,0 +1,139 @@
+from typing import List
+
+from sqlalchemy import {{ repository_sqlalchemy_imports }}
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.core.exceptions import (
+    BadRequestException,
+    ConflictException,
+    NotFoundException,
+)
+
+from .entity import {{ entity_class }}
+from .model import {{ model_class }}
+from .schema import {{ update_class }}
+
+SORT_FIELDS = {{ sort_fields }}
+
+
+def _sort_expression(sort: str):
+    descending = sort.startswith("-")
+    name = sort[1:] if descending else sort
+
+    if name not in SORT_FIELDS:
+        raise BadRequestException(f"Invalid sort field '{name}'")
+
+    column = getattr({{ model_class }}, name)
+
+    return column.desc() if descending else column.asc()
+
+
+class {{ repository_class }}:
+
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    @staticmethod
+    def _to_entity(model: {{ model_class }}) -> {{ entity_class }}:
+        return {{ entity_class }}(
+            id=model.id,
+{{ lookup_fields }}
+            created_at=model.created_at,
+            updated_at=model.updated_at,
+        )
+
+    async def create(self, {{ module_name }}: {{ entity_class }}) -> {{ entity_class }}:
+        model = {{ model_class }}(
+{{ mapping_fields }}
+        )
+
+        self.session.add(model)
+
+        try:
+            await self.session.flush()
+            await self.session.refresh(model)
+        except IntegrityError as error:
+            await self.session.rollback()
+            raise ConflictException(
+                "Resource conflicts with an existing record"
+            ) from error
+
+        return self._to_entity(model)
+
+    async def find_all(
+        self,
+        offset: int = 0,
+        limit: int = 10,
+        search: str | None = None,
+        sort: str = "id",
+        filters: dict[str, object] | None = None,
+    ) -> tuple[List[{{ entity_class }}], int]:
+        conditions = []
+{% if search_condition %}
+        if search:
+            like = f"%{search}%"
+            conditions.append({{ search_condition }})
+{% endif %}
+        for field, value in (filters or {}).items():
+            if value is not None:
+                conditions.append(getattr({{ model_class }}, field) == value)
+
+        statement = select({{ model_class }})
+        count_statement = select(func.count({{ model_class }}.id))
+
+        if conditions:
+            statement = statement.where(*conditions)
+            count_statement = count_statement.where(*conditions)
+
+        statement = (
+            statement
+            .order_by(_sort_expression(sort))
+            .offset(offset)
+            .limit(limit)
+        )
+
+        result = await self.session.execute(statement)
+        total = await self.session.scalar(count_statement)
+        models = result.scalars().all()
+
+        return [self._to_entity(model) for model in models], total or 0
+
+    async def find_by_id(self, id: int) -> {{ entity_class }}:
+        model = await self.session.get({{ model_class }}, id)
+
+        if not model:
+            raise NotFoundException
+
+        return self._to_entity(model)
+
+    async def update(self, id: int, data: {{ update_class }}) -> {{ entity_class }}:
+        model = await self.session.get({{ model_class }}, id)
+
+        if not model:
+            raise NotFoundException
+
+        for field in data.model_fields_set:
+            setattr(model, field, getattr(data, field))
+
+        try:
+            await self.session.flush()
+            await self.session.refresh(model)
+        except IntegrityError as error:
+            await self.session.rollback()
+            raise ConflictException(
+                "Resource conflicts with an existing record"
+            ) from error
+
+        return self._to_entity(model)
+
+    async def delete(self, id: int) -> bool:
+        model = await self.session.get({{ model_class }}, id)
+
+        if not model:
+            raise NotFoundException
+
+        await self.session.delete(model)
+        await self.session.flush()
+
+        return True

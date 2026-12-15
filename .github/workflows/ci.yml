@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  app-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run pytest -q
+
+  cli-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync
+      - run: uv run pytest -q
+
+  generated-tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: modular
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: >-
+        ${{ matrix.database == 'postgres' &&
+        'postgresql+asyncpg://postgres:postgres@localhost:5432/modular' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --project cli
+      - name: Generate project
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          init generated --name "Generated ${{ matrix.database }} API"
+          --db ${{ matrix.database }}
+      - name: Configure PostgreSQL
+        if: matrix.database == 'postgres'
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          make:db --path generated --url "$TEST_DATABASE_URL" --no-install
+      - name: Generate auth and admin
+        run: |
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli \
+            make:auth --path generated
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli \
+            make:admin --path generated \
+            --email admin@example.com --password secret123 --name Root
+      - name: Generate email service
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          make:email --path generated
+      - name: Generate upload service
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          make:upload --path generated
+      - name: Generate cache service
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          make:cache --path generated
+      - name: Generate queue service
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          make:queue --path generated
+      - name: Generate advanced module
+        run: |
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli \
+            make:module product --path generated \
+            --field "sku:str(64):unique:index" \
+            --field price:decimal \
+            --field external_id:uuid \
+            --field "meta:json?" \
+            --field "status:enum(draft|published):default=draft" \
+            --field "published:bool:default=false"
+      - name: Generate and run seed
+        run: |
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli \
+            make:seed --path generated
+          cd generated
+          uv run python -m src.database.seed
+      - name: Generate Docker files
+        run: |
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli \
+            make:docker --path generated
+          cd generated
+          docker compose config -q
+      - name: Upgrade project tooling
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          upgrade --path generated
+      - name: Test generated project
+        working-directory: generated
+        run: |
+          uv run pytest -q
+          uv run ruff check .
+      - name: Diagnose generated project
+        run: >-
+          PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli
+          doctor --path generated

@@ -15,3 +15,18 @@ uv run alembic downgrade -1                        # revenir en arrière d'une m
 ```
 
 Après avoir ajouté un modèle, pense à l'importer dans `src/database/models.py` pour que l'autogénération le détecte.
+
+## CLI de scaffolding
+
+Le dossier `cli/` contient `modular-api-cli`, utilisé pour générer ce projet et
+ses modules. Voir `cli/README.md` pour l'installation et les commandes.
+
+```bash
+modular doctor
+modular make:module post --field title:str --field body:text?
+modular make:auth
+modular make:admin
+```
+
+Le CLI génère aussi la configuration `ruff`, `pre-commit`, les migrations
+Alembic et un workflow CI avec SQLite et PostgreSQL.

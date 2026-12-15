@@ -1,0 +1,27 @@
+from datetime import {{ schema_datetime_imports }}
+{% if schema_extra_imports %}{% for line in schema_extra_imports %}{{ line }}
+{% endfor %}{% endif %}
+from pydantic import BaseModel, ConfigDict
+
+
+class {{ create_class }}(BaseModel):
+{{ create_fields }}
+
+
+class {{ response_class }}(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+{{ response_fields }}
+
+
+class {{ update_class }}(BaseModel):
+{{ update_fields }}
+
+
+class {{ page_class }}(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    items: list[{{ response_class }}]
+    total: int
+    offset: int
+    limit: int

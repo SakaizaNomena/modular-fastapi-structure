@@ -1,0 +1,80 @@
+def test_{{ module_name }}_crud(client):
+    created = client.post("/api/v1/{{ table_name }}/", json={{ create_payload }})
+    assert created.status_code == 200, created.text
+    item = created.json()
+
+    listing = client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"limit": 100},
+    )
+    assert listing.status_code == 200
+    page = listing.json()
+    assert page["total"] >= 1
+    assert any(entry["id"] == item["id"] for entry in page["items"])
+{% if has_unique_fields %}
+    duplicate = client.post(
+        "/api/v1/{{ table_name }}/",
+        json={{ create_payload }},
+    )
+    assert duplicate.status_code == 409
+{% endif %}
+
+    limited = client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"limit": 1, "sort": "-id"},
+    )
+    assert limited.status_code == 200
+    assert len(limited.json()["items"]) == 1
+{% if search_name %}
+    searched = client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"search": {{ search_sample_repr }}},
+    )
+    assert searched.status_code == 200
+    assert any(
+        entry["id"] == item["id"]
+        for entry in searched.json()["items"]
+    )
+{% endif %}
+{% if filter_query_repr %}
+    filtered = client.get(
+        "/api/v1/{{ table_name }}/",
+        params={{ filter_query_repr }},
+    )
+    assert filtered.status_code == 200
+    assert any(
+        entry["id"] == item["id"]
+        for entry in filtered.json()["items"]
+    )
+{% endif %}
+    sorted_page = client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"sort": "-id", "limit": 100},
+    )
+    ids = [entry["id"] for entry in sorted_page.json()["items"]]
+    assert ids == sorted(ids, reverse=True)
+
+    assert client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"sort": "unknown"},
+    ).status_code == 400
+    assert client.get(
+        "/api/v1/{{ table_name }}/",
+        params={"limit": 0},
+    ).status_code == 422
+
+    fetched = client.get(f"/api/v1/{{ table_name }}/{item['id']}")
+    assert fetched.status_code == 200
+
+    updated = client.put(
+        f"/api/v1/{{ table_name }}/{item['id']}",
+        json={{ update_payload }},
+    )
+    assert updated.status_code == 200
+
+    assert client.delete(
+        f"/api/v1/{{ table_name }}/{item['id']}"
+    ).status_code == 200
+    assert client.get(
+        f"/api/v1/{{ table_name }}/{item['id']}"
+    ).status_code == 404

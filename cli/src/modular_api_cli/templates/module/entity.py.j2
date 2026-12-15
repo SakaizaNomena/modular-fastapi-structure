@@ -1,0 +1,11 @@
+from dataclasses import dataclass
+from datetime import {{ entity_datetime_imports }}
+{% if entity_extra_imports %}{% for line in entity_extra_imports %}{{ line }}
+{% endfor %}{% endif %}
+
+@dataclass
+class {{ entity_class }}:
+    id: int | None
+{{ entity_fields }}
+    created_at: datetime | None = None
+    updated_at: datetime | None = None

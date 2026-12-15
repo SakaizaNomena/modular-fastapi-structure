@@ -1,0 +1,79 @@
+{% if router_datetime_imports %}from datetime import {{ router_datetime_imports }}
+{% endif %}{% if router_extra_imports %}{% for line in router_extra_imports %}{{ line }}
+{% endfor %}{% endif %}
+from fastapi import APIRouter, Depends, Query
+
+from .dependencies import {{ module_name }}_service
+from .schema import (
+    {{ create_class }},
+    {{ page_class }},
+    {{ response_class }},
+    {{ update_class }},
+)
+from .service import {{ service_class }}
+
+
+router = APIRouter(
+    prefix="/{{ table_name }}",
+    tags=["{{ tag }}"]
+)
+
+
+@router.post("/", response_model={{ response_class }})
+async def create_{{ module_name }}(
+    data: {{ create_class }},
+    service: {{ service_class }} = Depends({{ module_name }}_service)
+):
+    return await service.create(data)
+
+
+@router.get("/", response_model={{ page_class }})
+async def find_all_{{ module_name }}(
+    offset: int = Query(0, ge=0),
+    limit: int = Query(10, ge=1, le=100),
+    search: str | None = None,
+    sort: str = "id",
+{{ filter_params }}
+    service: {{ service_class }} = Depends({{ module_name }}_service)
+):
+    items, total = await service.find_all(
+        offset=offset,
+        limit=limit,
+        search=search,
+        sort=sort,
+        filters={
+{{ filter_assignments }}
+        },
+    )
+
+    return {{ page_class }}(
+        items=items,
+        total=total,
+        offset=offset,
+        limit=limit,
+    )
+
+
+@router.get("/{id}", response_model={{ response_class }})
+async def find_{{ module_name }}_by_id(
+    id: int,
+    service: {{ service_class }} = Depends({{ module_name }}_service)
+):
+    return await service.find_by_id(id)
+
+
+@router.put("/{id}", response_model={{ response_class }})
+async def update_{{ module_name }}(
+    id: int,
+    data: {{ update_class }},
+    service: {{ service_class }} = Depends({{ module_name }}_service)
+):
+    return await service.update(id, data)
+
+
+@router.delete("/{id}", response_model=bool)
+async def delete_{{ module_name }}(
+    id: int,
+    service: {{ service_class }} = Depends({{ module_name }}_service)
+):
+    return await service.delete(id)

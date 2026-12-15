@@ -1,0 +1,44 @@
+from typing import List
+
+from .entity import {{ entity_class }}
+from .repository import {{ repository_class }}
+from .schema import {{ create_class }}, {{ update_class }}
+
+
+class {{ service_class }}:
+
+    def __init__(self, repository: {{ repository_class }}):
+        self.repository = repository
+
+    async def create(self, data: {{ create_class }}) -> {{ entity_class }}:
+        entity = {{ entity_class }}(
+            id=None,
+{{ assignment_fields }}
+        )
+
+        return await self.repository.create(entity)
+
+    async def find_all(
+        self,
+        offset: int = 0,
+        limit: int = 10,
+        search: str | None = None,
+        sort: str = "id",
+        filters: dict[str, object] | None = None,
+    ) -> tuple[List[{{ entity_class }}], int]:
+        return await self.repository.find_all(
+            offset=offset,
+            limit=limit,
+            search=search,
+            sort=sort,
+            filters=filters,
+        )
+
+    async def find_by_id(self, id: int) -> {{ entity_class }}:
+        return await self.repository.find_by_id(id)
+
+    async def update(self, id: int, data: {{ update_class }}) -> {{ entity_class }}:
+        return await self.repository.update(id, data)
+
+    async def delete(self, id: int) -> bool:
+        return await self.repository.delete(id)

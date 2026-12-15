@@ -1,0 +1,112 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+{% if database == "sqlite" %}
+      DATABASE_URL: sqlite+aiosqlite:////data/database.db
+{% elif database == "postgres" %}
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-app}
+{% elif database in ["mysql", "mariadb"] %}
+      DATABASE_URL: {{ database }}+aiomysql://${MYSQL_USER:-app}:${MYSQL_PASSWORD:-app}@db:3306/${MYSQL_DATABASE:-app}
+{% else %}
+      # Configure DATABASE_URL to reach an external database service.
+{% endif %}
+      AUTO_MIGRATE: "true"
+{% if with_redis %}
+      REDIS_URL: redis://redis:6379/0
+{% endif %}
+    ports:
+      - "8000:8000"
+{% if database == "sqlite" or with_uploads %}
+    volumes:
+{% if database == "sqlite" %}
+      - app_data:/data
+{% endif %}
+{% if with_uploads %}
+      - uploads:{{ upload_mount }}
+{% endif %}
+{% endif %}
+{% if database in ["postgres", "mysql", "mariadb"] or with_redis %}
+    depends_on:
+{% if database in ["postgres", "mysql", "mariadb"] %}
+      db:
+        condition: service_healthy
+{% endif %}
+{% if with_redis %}
+      redis:
+        condition: service_healthy
+{% endif %}
+{% endif %}
+{% if database == "postgres" %}
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+{% elif database == "mysql" %}
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-app}
+      MYSQL_USER: ${MYSQL_USER:-app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-app}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+{% elif database == "mariadb" %}
+  db:
+    image: mariadb:11
+    environment:
+      MARIADB_DATABASE: ${MYSQL_DATABASE:-app}
+      MARIADB_USER: ${MYSQL_USER:-app}
+      MARIADB_PASSWORD: ${MYSQL_PASSWORD:-app}
+      MARIADB_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+{% endif %}
+{% if with_redis %}
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+{% endif %}
+{% if database in ["sqlite", "postgres", "mysql", "mariadb"] or with_uploads %}
+volumes:
+{% if database == "sqlite" %}
+  app_data:
+{% endif %}
+{% if database == "postgres" %}
+  pg_data:
+{% endif %}
+{% if database in ["mysql", "mariadb"] %}
+  mysql_data:
+{% endif %}
+{% if with_uploads %}
+  uploads:
+{% endif %}
+{% endif %}
