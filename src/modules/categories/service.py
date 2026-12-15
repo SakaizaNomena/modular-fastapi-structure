@@ -34,4 +34,7 @@ class CategoryService:
         return await self.repository.update(id, data, user_id)
 
     async def delete(self, id: int, user_id: int) -> bool:
+        if await self.repository.is_in_use(id):
+            raise ConflictException("Category is used by stock entries")
+
         return await self.repository.delete(id, user_id)

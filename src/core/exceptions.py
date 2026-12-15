@@ -20,6 +20,11 @@ class ConflictException(AppException):
         super().__init__(message, 409)
 
 
+class PayloadTooLargeException(AppException):
+    def __init__(self, message: str = "Payload too large"):
+        super().__init__(message, 413)
+
+
 class UnauthorizedException(AppException):
     def __init__(self, message: str = "Unauthorized"):
         super().__init__(message, 401)

@@ -1,11 +1,9 @@
 from typing import List
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundException
-from src.modules.products.model import ProductModel
-from src.modules.users.model import UserModel
 
 from .entity import Image
 from .model import ImageModel
@@ -89,17 +87,6 @@ class ImageRepository:
 
         if not model:
             raise NotFoundException("Image not found")
-
-        await self.session.execute(
-            update(UserModel)
-            .where(UserModel.image_id == id)
-            .values(image_id=None)
-        )
-        await self.session.execute(
-            update(ProductModel)
-            .where(ProductModel.image_id == id)
-            .values(image_id=None)
-        )
 
         await self.session.delete(model)
         await self.session.flush()

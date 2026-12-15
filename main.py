@@ -21,8 +21,8 @@ async def lifespan(app: FastAPI):
         exist_ok=True,
     )
 
-    # Applique les migrations Alembic au démarrage (dev et prod).
-    await asyncio.to_thread(run_migrations)
+    if settings.AUTO_MIGRATE:
+        await asyncio.to_thread(run_migrations)
 
     yield
 

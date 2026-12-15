@@ -11,7 +11,8 @@ from .service import ProductService
 
 router = APIRouter(
     prefix="/products",
-    tags=["Products"]
+    tags=["Products"],
+    dependencies=[Depends(get_current_user)]
 )
 
 

@@ -50,4 +50,9 @@ class RoleService:
         if role.nom in PROTECTED_ROLE_NAMES:
             raise ConflictException(f"The '{role.nom}' role cannot be deleted")
 
+        if await self.repository.is_in_use(id):
+            raise ConflictException(
+                f"The '{role.nom}' role is assigned to users"
+            )
+
         return await self.repository.delete(id)

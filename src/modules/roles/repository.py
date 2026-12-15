@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundException
+from src.modules.users.model import UserModel
 
 from .entity import Role
 from .model import RoleModel
@@ -51,6 +52,13 @@ class RoleRepository:
             statement = statement.where(RoleModel.id != exclude_id)
 
         result = await self.session.execute(statement)
+
+        return result.scalar_one_or_none() is not None
+
+    async def is_in_use(self, id: int) -> bool:
+        result = await self.session.execute(
+            select(UserModel.id).where(UserModel.role_id == id).limit(1)
+        )
 
         return result.scalar_one_or_none() is not None
 

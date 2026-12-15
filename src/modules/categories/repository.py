@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundException
+from src.modules.stock.model import StockModel
 
 from .entity import Category
 from .model import CategoryModel
@@ -87,6 +88,15 @@ class CategoryRepository:
             raise NotFoundException
 
         return self._to_entity(model)
+
+    async def is_in_use(self, id: int) -> bool:
+        result = await self.session.execute(
+            select(StockModel.id)
+            .where(StockModel.category_id == id)
+            .limit(1)
+        )
+
+        return result.scalar_one_or_none() is not None
 
     async def update(self, id: int, category: CategoryUpdate, user_id: int) -> Category:
         result = await self.session.execute(

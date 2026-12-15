@@ -11,7 +11,8 @@ from .service import StockService
 
 router = APIRouter(
     tags=["stocks"],
-    prefix="/stocks"
+    prefix="/stocks",
+    dependencies=[Depends(get_current_user)]
 )
 
 

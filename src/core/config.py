@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
     UPLOAD_DIR: str = "uploads"
+    MAX_UPLOAD_SIZE: int = 5 * 1024 * 1024
+
+    AUTO_MIGRATE: bool = False
 
     @field_validator("UPLOAD_DIR")
     @classmethod

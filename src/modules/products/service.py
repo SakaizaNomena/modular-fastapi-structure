@@ -1,5 +1,6 @@
 from typing import List
 
+from src.core.exceptions import ConflictException
 from src.modules.images.repository import ImageRepository
 
 from .entity import Product
@@ -38,6 +39,9 @@ class ProductService:
         return await self.repository.update(id, product, user_id)
 
     async def delete(self, id: int, user_id: int) -> bool:
+        if await self.repository.is_in_use(id):
+            raise ConflictException("Product is used by stock entries")
+
         return await self.repository.delete(id, user_id)
 
     async def find_by_id(self, id: int, user_id: int) -> Product:

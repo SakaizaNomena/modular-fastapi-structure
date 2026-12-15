@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.core.exceptions import NotFoundException
+from src.modules.stock.model import StockModel
 
 from .entity import Product
 from .model import ProductModel
@@ -73,6 +74,15 @@ class ProductRepository:
         models = result.scalars().all()
 
         return [self._to_entity(model) for model in models]
+
+    async def is_in_use(self, id: int) -> bool:
+        result = await self.session.execute(
+            select(StockModel.id)
+            .where(StockModel.product_id == id)
+            .limit(1)
+        )
+
+        return result.scalar_one_or_none() is not None
 
     async def update(self, id: int, product: ProductUpdate, user_id: int) -> Product:
         result = await self.session.execute(

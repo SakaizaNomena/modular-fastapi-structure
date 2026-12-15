@@ -39,8 +39,8 @@ class UserService:
     async def find_all_users(self, offset, limit):
         return await self.repository.find_all(offset, limit)
 
-    async def find_all_users_by_mail(self, email, offset: int = 0, limit: int = 10):
-        return await self.repository.find_by_email(email, offset, limit)
+    async def find_user_by_email(self, email):
+        return await self.repository.find_by_email(email)
 
     async def find_user_by_id(self, user_id):
         return await self.repository.find_by_id(user_id)
@@ -62,8 +62,12 @@ class UserService:
 
         return await self.repository.update_image(user_id, image_id)
 
-    async def get_count(self):
-        return await self.repository.get_count_all_user()
-
     async def delete_users(self, user_id):
+        await self.repository.find_by_id(user_id)
+
+        if await self.repository.has_dependencies(user_id):
+            raise ConflictException(
+                "User has related data and cannot be deleted"
+            )
+
         return await self.repository.delete_user(user_id)

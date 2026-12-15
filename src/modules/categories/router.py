@@ -11,7 +11,8 @@ from .service import CategoryService
 
 router = APIRouter(
     prefix="/categories",
-    tags=["Categories"]
+    tags=["Categories"],
+    dependencies=[Depends(get_current_user)]
 )
 
 

@@ -1,6 +1,5 @@
 import asyncio
 import re
-import shutil
 from pathlib import Path
 from typing import List, Tuple
 from uuid import uuid4
@@ -8,7 +7,11 @@ from uuid import uuid4
 from fastapi import UploadFile
 
 from src.core.config import settings
-from src.core.exceptions import BadRequestException, NotFoundException
+from src.core.exceptions import (
+    BadRequestException,
+    NotFoundException,
+    PayloadTooLargeException,
+)
 
 from .entity import Image
 from .repository import ImageRepository
@@ -21,13 +24,27 @@ class ImageService:
         self.upload_dir = Path(upload_dir or settings.UPLOAD_DIR)
 
     @staticmethod
-    def _write(source, destination: Path) -> int:
+    def _write(source, destination: Path, max_size: int) -> int:
         source.seek(0)
+        total = 0
 
         with destination.open("wb") as target:
-            shutil.copyfileobj(source, target)
+            while True:
+                chunk = source.read(1024 * 1024)
 
-        return destination.stat().st_size
+                if not chunk:
+                    break
+
+                total += len(chunk)
+
+                if total > max_size:
+                    raise PayloadTooLargeException(
+                        f"Image exceeds the {max_size} bytes limit"
+                    )
+
+                target.write(chunk)
+
+        return total
 
     async def create(self, upload: UploadFile, user_id: int) -> Image:
         content_type = upload.content_type or ""
@@ -45,7 +62,14 @@ class ImageService:
 
         await asyncio.to_thread(self.upload_dir.mkdir, parents=True, exist_ok=True)
         path = self.upload_dir / filename
-        size = await asyncio.to_thread(self._write, upload.file, path)
+
+        try:
+            size = await asyncio.to_thread(
+                self._write, upload.file, path, settings.MAX_UPLOAD_SIZE
+            )
+        except Exception:
+            await asyncio.to_thread(path.unlink, missing_ok=True)
+            raise
 
         image = Image(
             id=None,
