@@ -20,12 +20,16 @@ class UserRepository:
             id=model.id,
             name=model.name,
             email=model.email,
+            hashed_password=model.hashed_password,
+            role_id=model.role_id,
         )
 
     async def create(self, user: User) -> User:
         model = UserModel(
             name=user.name,
-            email=user.email
+            email=user.email,
+            hashed_password=user.hashed_password,
+            role_id=user.role_id,
         )
 
         self.session.add(model)

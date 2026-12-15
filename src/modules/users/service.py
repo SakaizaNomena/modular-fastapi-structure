@@ -1,4 +1,6 @@
 from src.core.exceptions import ConflictException
+from src.core.security import hash_password
+from src.modules.roles.repository import DEFAULT_ROLE_NAME, RoleRepository
 
 from .entity import User
 from .repository import UserRepository
@@ -7,17 +9,26 @@ from .schema import UserCreate
 
 class UserService:
 
-    def __init__(self, repository: UserRepository):
+    def __init__(
+        self,
+        repository: UserRepository,
+        role_repository: RoleRepository,
+    ):
         self.repository = repository
+        self.role_repository = role_repository
 
     async def create(self, data: UserCreate):
         if await self.repository.exists_by_email(data.email):
             raise ConflictException(f"Email {data.email} already registered")
 
+        role = await self.role_repository.find_by_nom(DEFAULT_ROLE_NAME)
+
         user = User(
             id=None,
             name=data.name,
-            email=data.email
+            email=data.email,
+            hashed_password=hash_password(data.password),
+            role_id=role.id,
         )
 
         return await self.repository.create(user)

@@ -14,6 +14,7 @@ class StockResponse(BaseModel):
     id: int
     remark: Optional[str] = None
     count: int
+    user_id: int
     category_id: int
     product_id: int
 

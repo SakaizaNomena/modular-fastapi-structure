@@ -18,3 +18,8 @@ class ConflictException(AppException):
 class UnauthorizedException(AppException):
     def __init__(self, message: str = "Unauthorized"):
         super().__init__(message, 401)
+
+
+class ForbiddenException(AppException):
+    def __init__(self, message: str = "Forbidden"):
+        super().__init__(message, 403)

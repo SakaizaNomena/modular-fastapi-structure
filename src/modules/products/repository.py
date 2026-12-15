@@ -36,32 +36,24 @@ class ProductRepository:
 
         return self._to_entity(model)
 
-    async def find_all(self, offset: int = 0, limit: int = 10) -> List[Product]:
-        statement = (
-            select(ProductModel)
-            .offset(offset)
-            .limit(limit)
-        )
-
-        result = await self.session.execute(statement)
-        models = result.scalars().all()
-
-        return [self._to_entity(model) for model in models]
-
-    async def exists(self, id: int) -> bool:
+    async def exists(self, id: int, user_id: int) -> bool:
         result = await self.session.execute(
-            select(ProductModel.id).where(ProductModel.id == id)
+            select(ProductModel.id).where(
+                ProductModel.id == id,
+                ProductModel.user_id == user_id,
+            )
         )
 
         return result.scalar_one_or_none() is not None
 
-    async def find_by_id(self, id: int) -> Product:
-        statement = (
-            select(ProductModel)
-            .where(ProductModel.id == id)
+    async def find_by_id(self, id: int, user_id: int) -> Product:
+        result = await self.session.execute(
+            select(ProductModel).where(
+                ProductModel.id == id,
+                ProductModel.user_id == user_id,
+            )
         )
 
-        result = await self.session.execute(statement)
         model = result.scalar_one_or_none()
 
         if not model:
@@ -69,12 +61,10 @@ class ProductRepository:
 
         return self._to_entity(model)
 
-    async def find_by_name(self, name: str) -> List[Product]:
-        statement = (
-            select(ProductModel)
-            .where(
-                ProductModel.name.ilike(f"%{name}%")
-            )
+    async def find_by_name(self, name: str, user_id: int) -> List[Product]:
+        statement = select(ProductModel).where(
+            ProductModel.name.ilike(f"%{name}%"),
+            ProductModel.user_id == user_id,
         )
 
         result = await self.session.execute(statement)
@@ -82,30 +72,14 @@ class ProductRepository:
 
         return [self._to_entity(model) for model in models]
 
-    async def delete(self, id: int) -> bool:
-        statement = (
-            select(ProductModel)
-            .where(ProductModel.id == id)
+    async def update(self, id: int, product: ProductUpdate, user_id: int) -> Product:
+        result = await self.session.execute(
+            select(ProductModel).where(
+                ProductModel.id == id,
+                ProductModel.user_id == user_id,
+            )
         )
 
-        result = await self.session.execute(statement)
-        model = result.scalar_one_or_none()
-
-        if not model:
-            raise NotFoundException
-
-        await self.session.delete(model)
-        await self.session.flush()
-
-        return True
-
-    async def update(self, id: int, product: ProductUpdate) -> Product:
-        statement = (
-            select(ProductModel)
-            .where(ProductModel.id == id)
-        )
-
-        result = await self.session.execute(statement)
         model = result.scalar_one_or_none()
 
         if not model:
@@ -115,9 +89,25 @@ class ProductRepository:
             model.name = product.name
         if product.price is not None:
             model.price = product.price
-        if product.user_id is not None:
-            model.user_id = product.user_id
 
         await self.session.flush()
 
         return self._to_entity(model)
+
+    async def delete(self, id: int, user_id: int) -> bool:
+        result = await self.session.execute(
+            select(ProductModel).where(
+                ProductModel.id == id,
+                ProductModel.user_id == user_id,
+            )
+        )
+
+        model = result.scalar_one_or_none()
+
+        if not model:
+            raise NotFoundException
+
+        await self.session.delete(model)
+        await self.session.flush()
+
+        return True

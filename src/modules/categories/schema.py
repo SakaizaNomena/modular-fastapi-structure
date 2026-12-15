@@ -10,6 +10,7 @@ class CategoryCreate(BaseModel):
 
 class CategoryResponse(BaseModel):
     id: int
+    user_id: int
     nom: str
     created_at: datetime
     updated_at: datetime
