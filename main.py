@@ -1,15 +1,18 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
 from src.api.routes import api_router
 from src.core.config import settings
-from contextlib import asynccontextmanager
 from src.database.connection import engine
-from src.database.base import Base
+from src.database.migrations import run_migrations
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Applique les migrations Alembic au démarrage (dev et prod).
+    await asyncio.to_thread(run_migrations)
 
     yield
 

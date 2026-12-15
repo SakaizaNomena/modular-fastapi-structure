@@ -13,5 +13,5 @@ class UserResponse(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    name: Optional[str]
-    email: Optional[EmailStr]
+    name: Optional[str] = None
+    email: Optional[EmailStr] = None

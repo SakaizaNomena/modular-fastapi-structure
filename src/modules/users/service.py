@@ -24,7 +24,7 @@ class UserService:
         return await self.repository.find_all(offset, limit)
     
 
-    async def find_all_users_by_mail(self, email, offset, limit):
+    async def find_all_users_by_mail(self, email, offset: int = 0, limit: int = 10):
         return await self.repository.find_by_email(email, offset, limit)
     
 

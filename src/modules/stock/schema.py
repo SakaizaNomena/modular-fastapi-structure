@@ -3,7 +3,7 @@ from typing import Optional
 
 
 class StockCreate(BaseModel):
-    name: Optional[str]
+    name: str
     count: int
     categorie: str
 
@@ -14,6 +14,6 @@ class StockResponse(BaseModel):
     categorie: str
 
 class StockUpdate(BaseModel):
-    name: Optional[str]
-    count: Optional[int]
-    catégorie: Optional[str]
+    name: Optional[str] = None
+    count: Optional[int] = None
+    categorie: Optional[str] = None

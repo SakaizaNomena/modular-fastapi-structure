@@ -60,8 +60,13 @@ class UserRepository:
         )
     
 
-    async def find_by_email(self, email: str) -> User | None:
-        statment = select(UserModel).where(UserModel.email == email)
+    async def find_by_email(self, email: str, offset: int = 0, limit: int = 10) -> User | None:
+        statment = (
+            select(UserModel)
+            .offset(offset)
+            .limit(limit)
+            .where(UserModel.email == email)
+        )
 
         result = await self.session.execute(statment)
 
@@ -93,13 +98,15 @@ class UserRepository:
         ]
 
 
-    async def update_user(self, user_id: int, name: str, email: str) -> User:
+    async def update_user(self, user_id: int, name: str | None = None, email: str | None = None) -> User:
         model = await self.session.get(UserModel, user_id)
         if not model:
             raise NotFoundException
 
-        model.name = name
-        model.email = email
+        if name is not None:
+            model.name = name
+        if email is not None:
+            model.email = email
 
         await self.session.flush()
 
@@ -117,7 +124,7 @@ class UserRepository:
             return False
 
         await self.session.delete(model)
-        self.session.flush()
+        await self.session.flush()
 
         return True
     

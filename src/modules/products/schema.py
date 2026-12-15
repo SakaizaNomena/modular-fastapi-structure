@@ -11,5 +11,5 @@ class ProductResponse(BaseModel):
     price: float
 
 class ProductUpdate(BaseModel):
-    name: Optional[str]
-    price: Optional[float]
+    name: Optional[str] = None
+    price: Optional[float] = None

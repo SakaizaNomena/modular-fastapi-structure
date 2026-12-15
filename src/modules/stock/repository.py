@@ -14,7 +14,7 @@ class StockRepository:
     async def create(
         self,
         stock: Stock
-    ):
+    ) -> Stock:
         model = StockModel(
             name = stock.name,
             count = stock.count,
@@ -45,7 +45,7 @@ class StockRepository:
 
 
     async def find_by_id(self, id: int) -> Stock:
-        statement = select(Stock).where(Stock.id == id)
+        statement = select(StockModel).where(StockModel.id == id)
 
         result    = await self.session.execute(statement)
 
@@ -82,7 +82,7 @@ class StockRepository:
     ) -> Stock:
         statement = select(StockModel).where(StockModel.id == id)
 
-        result    = self.session.execute(statement)
+        result    = await self.session.execute(statement)
 
         models    = result.scalar_one_or_none()
 
@@ -90,9 +90,12 @@ class StockRepository:
             raise NotFoundException
 
 
-        models.name = stock.name
-        models.count = stock.count
-        models.categorie = stock.categorie
+        if stock.name is not None:
+            models.name = stock.name
+        if stock.count is not None:
+            models.count = stock.count
+        if stock.categorie is not None:
+            models.categorie = stock.categorie
 
         await self.session.flush()
 
@@ -115,7 +118,7 @@ class StockRepository:
             raise NotFoundException
 
 
-        await self.session.delete()
-        self.session.flus()
+        await self.session.delete(model)
+        await self.session.flush()
 
         return True

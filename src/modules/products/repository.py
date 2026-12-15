@@ -19,7 +19,7 @@ class ProductRepository:
         )
 
         self.session.add(model)
-        self.session.flush()
+        await self.session.flush()
 
         return Product(
             id=model.id,
@@ -95,7 +95,7 @@ class ProductRepository:
             raise NotFoundException
 
         await self.session.delete(model)
-        self.session.flus()
+        await self.session.flush()
 
         return True
     
@@ -112,8 +112,10 @@ class ProductRepository:
         if not model:
             raise NotFoundException
 
-        model.name = product.name
-        model.price = product.price
+        if product.name is not None:
+            model.name = product.name
+        if product.price is not None:
+            model.price = product.price
 
         await self.session.flush()
 

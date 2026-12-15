@@ -9,3 +9,10 @@ wheels/
 # Virtual environments
 .venv
 .env
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+# Alembic/local DB backups
+*.db.bak
