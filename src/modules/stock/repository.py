@@ -1,122 +1,87 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, and_, func
 from typing import List
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from src.core.exceptions import NotFoundException
-from .schema import StockUpdate
 
 from .entity import Stock
 from .model import StockModel
+from .schema import StockUpdate
+
 
 class StockRepository:
-    def __init__(self, session):
+
+    def __init__(self, session: AsyncSession):
         self.session = session
 
-    async def create(
-        self,
-        stock: Stock
-    ) -> Stock:
+    @staticmethod
+    def _to_entity(model: StockModel) -> Stock:
+        return Stock(
+            id=model.id,
+            name=model.name,
+            count=model.count,
+            category_id=model.category_id,
+        )
+
+    async def create(self, stock: Stock) -> Stock:
         model = StockModel(
-            name = stock.name,
-            count = stock.count,
-            categorie = stock.categorie
+            name=stock.name,
+            count=stock.count,
+            category_id=stock.category_id,
         )
 
         self.session.add(model)
         await self.session.flush()
 
-        return Stock(
-            id=model.id,
-            name=model.name,
-            count=model.count,
-            categorie=model.categorie
-        )
+        return self._to_entity(model)
 
-
-    async def find_all(self, offset, limit) -> List[Stock]:
+    async def find_all(self, offset: int = 0, limit: int = 10) -> List[Stock]:
         statement = select(StockModel).offset(offset).limit(limit)
 
         result = await self.session.execute(statement)
         models = result.scalars().all()
 
-        return [
-            Stock(id=s.id, name=s.name, count=s.count, categorie=s.categorie)
-            for s in models
-        ]
-
+        return [self._to_entity(model) for model in models]
 
     async def find_by_id(self, id: int) -> Stock:
-        statement = select(StockModel).where(StockModel.id == id)
-
-        result    = await self.session.execute(statement)
-
-        model     = result.scalar_one_or_none()
-
-        if model is None:
-            raise NotFoundException
-
-        return Stock(
-            id= model.id,
-            name= model.name,
-            count= model.count,
-            categorie=model.categorie
-        )
-
-
-    async def find_by_categorie(self, categorie: str) -> List[Stock]:
-        statement = select(StockModel).where(StockModel.categorie == categorie)
-
-        result    = await self.session.execute(statement)
-
-        models   = result.scalars()
-
-        return [
-            Stock(id = s.id, name = s.name, count = s.count, categorie= s.categorie)
-            for s in models
-        ]
-    
-
-    async def update(
-        self,
-        id: int,
-        stock: StockUpdate
-    ) -> Stock:
-        statement = select(StockModel).where(StockModel.id == id)
-
-        result    = await self.session.execute(statement)
-
-        models    = result.scalar_one_or_none()
-
-        if not models:
-            raise NotFoundException
-
-
-        if stock.name is not None:
-            models.name = stock.name
-        if stock.count is not None:
-            models.count = stock.count
-        if stock.categorie is not None:
-            models.categorie = stock.categorie
-
-        await self.session.flush()
-
-        return Stock(
-            id=models.id,
-            name=models.name,
-            count=models.count,
-            categorie=models.categorie
-        )
-
-
-    async def delete(self, id) -> bool:
-        statement = select(StockModel).where(StockModel.id == id)
-
-        result    = await self.session.execute(statement)
-
-        model     = result.scalar_one_or_none()
+        model = await self.session.get(StockModel, id)
 
         if not model:
             raise NotFoundException
 
+        return self._to_entity(model)
+
+    async def find_by_category(self, category_id: int) -> List[Stock]:
+        statement = select(StockModel).where(StockModel.category_id == category_id)
+
+        result = await self.session.execute(statement)
+        models = result.scalars().all()
+
+        return [self._to_entity(model) for model in models]
+
+    async def update(self, id: int, stock: StockUpdate) -> Stock:
+        model = await self.session.get(StockModel, id)
+
+        if not model:
+            raise NotFoundException
+
+        if stock.name is not None:
+            model.name = stock.name
+        if stock.count is not None:
+            model.count = stock.count
+        if stock.category_id is not None:
+            model.category_id = stock.category_id
+
+        await self.session.flush()
+
+        return self._to_entity(model)
+
+    async def delete(self, id: int) -> bool:
+        model = await self.session.get(StockModel, id)
+
+        if not model:
+            raise NotFoundException
 
         await self.session.delete(model)
         await self.session.flush()

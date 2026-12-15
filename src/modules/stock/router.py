@@ -1,9 +1,10 @@
-from fastapi import APIRouter, Depends
 from typing import List
 
-from .service import StockService
-from .schema import StockCreate, StockResponse, StockUpdate
+from fastapi import APIRouter, Depends
+
 from .dependencies import stock_service
+from .schema import StockCreate, StockResponse, StockUpdate
+from .service import StockService
 
 router = APIRouter(
     tags=["stocks"],
@@ -28,12 +29,12 @@ async def find_all_stock(
     return await service.find_all(offset, limit)
 
 
-@router.get("/categorie", response_model=List[StockResponse])
-async def find_by_categorie(
-    categorie: str,
+@router.get("/category", response_model=List[StockResponse])
+async def find_by_category(
+    category_id: int,
     service: StockService = Depends(stock_service)
 ):
-    return await service.find_by_categorie(categorie)
+    return await service.find_by_category(category_id)
 
 
 @router.get("/{id}", response_model=StockResponse)
