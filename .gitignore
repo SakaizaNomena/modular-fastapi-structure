@@ -16,3 +16,6 @@ wheels/
 *.sqlite3
 # Alembic/local DB backups
 *.db.bak
+
+# Local uploaded files
+uploads/

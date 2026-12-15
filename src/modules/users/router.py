@@ -6,7 +6,7 @@ from src.modules.auth.dependencies import get_current_user
 from src.modules.users.entity import User
 
 from .dependencies import user_service
-from .schema import UserCreate, UserResponse, UserUpdate
+from .schema import UserCreate, UserImageUpdate, UserResponse, UserUpdate
 from .service import UserService
 
 router = APIRouter(
@@ -32,6 +32,18 @@ async def get_all_users(
     service: UserService = Depends(user_service)
 ):
     return await service.find_all_users(offset, limit)
+
+
+@router.put("/me/image", response_model=UserResponse)
+async def update_current_user_image(
+    data: UserImageUpdate,
+    current_user: User = Depends(get_current_user),
+    service: UserService = Depends(user_service)
+):
+    return await service.update_user_image(
+        user_id=current_user.id,
+        image_id=data.image_id
+    )
 
 
 @router.get("/email", response_model=UserResponse)
@@ -61,8 +73,7 @@ async def update_user(
 ):
     return await service.update_user(
         user_id=id,
-        name=data.name,
-        email=data.email
+        data=data
     )
 
 

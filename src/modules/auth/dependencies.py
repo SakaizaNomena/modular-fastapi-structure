@@ -9,6 +9,7 @@ from src.core.exceptions import (
 )
 from src.core.security import decode_access_token
 from src.database.session import get_db
+from src.modules.images.repository import ImageRepository
 from src.modules.roles.repository import ADMIN_ROLE_NAME, RoleRepository
 from src.modules.users.entity import User
 from src.modules.users.repository import UserRepository
@@ -25,7 +26,11 @@ def auth_service(
     repository = UserRepository(session)
 
     return AuthService(
-        UserService(repository, RoleRepository(session)),
+        UserService(
+            repository,
+            RoleRepository(session),
+            ImageRepository(session),
+        ),
         repository,
     )
 

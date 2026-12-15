@@ -1,10 +1,11 @@
 from src.core.exceptions import ConflictException
 from src.core.security import hash_password
+from src.modules.images.repository import ImageRepository
 from src.modules.roles.repository import DEFAULT_ROLE_NAME, RoleRepository
 
 from .entity import User
 from .repository import UserRepository
-from .schema import UserCreate
+from .schema import UserCreate, UserUpdate
 
 
 class UserService:
@@ -13,9 +14,11 @@ class UserService:
         self,
         repository: UserRepository,
         role_repository: RoleRepository,
+        image_repository: ImageRepository,
     ):
         self.repository = repository
         self.role_repository = role_repository
+        self.image_repository = image_repository
 
     async def create(self, data: UserCreate):
         if await self.repository.exists_by_email(data.email):
@@ -42,11 +45,22 @@ class UserService:
     async def find_user_by_id(self, user_id):
         return await self.repository.find_by_id(user_id)
 
-    async def update_user(self, user_id, name, email):
-        if email is not None and await self.repository.exists_by_email(email, exclude_id=user_id):
-            raise ConflictException(f"Email {email} already registered")
+    async def update_user(self, user_id, data: UserUpdate):
+        if data.email is not None and await self.repository.exists_by_email(
+            data.email, exclude_id=user_id
+        ):
+            raise ConflictException(f"Email {data.email} already registered")
 
-        return await self.repository.update_user(user_id, name, email)
+        if "image_id" in data.model_fields_set and data.image_id is not None:
+            await self.image_repository.find_by_id(data.image_id, user_id)
+
+        return await self.repository.update_user(user_id, data)
+
+    async def update_user_image(self, user_id, image_id):
+        if image_id is not None:
+            await self.image_repository.find_by_id(image_id, user_id)
+
+        return await self.repository.update_image(user_id, image_id)
 
     async def get_count(self):
         return await self.repository.get_count_all_user()

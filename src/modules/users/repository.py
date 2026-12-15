@@ -7,6 +7,7 @@ from src.core.exceptions import NotFoundException
 
 from .entity import User
 from .model import UserModel
+from .schema import UserUpdate
 
 
 class UserRepository:
@@ -22,6 +23,7 @@ class UserRepository:
             email=model.email,
             hashed_password=model.hashed_password,
             role_id=model.role_id,
+            image_id=model.image_id,
         )
 
     async def create(self, user: User) -> User:
@@ -30,6 +32,7 @@ class UserRepository:
             email=user.email,
             hashed_password=user.hashed_password,
             role_id=user.role_id,
+            image_id=user.image_id,
         )
 
         self.session.add(model)
@@ -108,15 +111,28 @@ class UserRepository:
 
         return [self._to_entity(model) for model in models]
 
-    async def update_user(self, user_id: int, name: str | None = None, email: str | None = None) -> User:
+    async def update_user(self, user_id: int, data: UserUpdate) -> User:
         model = await self.session.get(UserModel, user_id)
         if not model:
             raise NotFoundException
 
-        if name is not None:
-            model.name = name
-        if email is not None:
-            model.email = email
+        if data.name is not None:
+            model.name = data.name
+        if data.email is not None:
+            model.email = data.email
+        if "image_id" in data.model_fields_set:
+            model.image_id = data.image_id
+
+        await self.session.flush()
+
+        return self._to_entity(model)
+
+    async def update_image(self, user_id: int, image_id: int | None) -> User:
+        model = await self.session.get(UserModel, user_id)
+        if not model:
+            raise NotFoundException
+
+        model.image_id = image_id
 
         await self.session.flush()
 

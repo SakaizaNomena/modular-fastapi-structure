@@ -7,3 +7,4 @@ class Product:
     name: str
     price: float
     user_id: int
+    image_id: int | None = None

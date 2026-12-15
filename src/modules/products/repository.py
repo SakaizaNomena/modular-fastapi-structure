@@ -22,6 +22,7 @@ class ProductRepository:
             name=model.name,
             price=model.price,
             user_id=model.user_id,
+            image_id=model.image_id,
         )
 
     async def create(self, product: Product) -> Product:
@@ -29,6 +30,7 @@ class ProductRepository:
             name=product.name,
             price=product.price,
             user_id=product.user_id,
+            image_id=product.image_id,
         )
 
         self.session.add(model)
@@ -89,6 +91,8 @@ class ProductRepository:
             model.name = product.name
         if product.price is not None:
             model.price = product.price
+        if "image_id" in product.model_fields_set:
+            model.image_id = product.image_id
 
         await self.session.flush()
 

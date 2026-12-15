@@ -2,6 +2,7 @@ from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.database.session import get_db
+from src.modules.images.repository import ImageRepository
 from src.modules.roles.repository import RoleRepository
 
 from .repository import UserRepository
@@ -14,4 +15,5 @@ def user_service(
     return UserService(
         UserRepository(session),
         RoleRepository(session),
+        ImageRepository(session),
     )
