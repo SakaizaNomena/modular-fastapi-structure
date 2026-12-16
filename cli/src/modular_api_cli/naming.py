@@ -84,10 +84,28 @@ def to_pascal(value: str) -> str:
     return "".join(part.capitalize() for part in value.split("_") if part)
 
 
+def singularize(value: str) -> str:
+    if value.endswith("ies") and len(value) > 3:
+        return f"{value[:-3]}y"
+    if value.endswith("yses") and len(value) > 4:
+        return f"{value[:-2]}is"
+    if value.endswith(("sses", "uses", "xes", "zes", "ches", "shes")):
+        return value[:-2]
+    if value.endswith("s") and not value.endswith(("ss", "us", "is")):
+        return value[:-1]
+    return value
+
+
 def pluralize(value: str) -> str:
+    if value.endswith("ies") and len(value) > 3:
+        return value
     if value.endswith("y") and len(value) > 1 and value[-2] not in "aeiou":
         return f"{value[:-1]}ies"
     if value.endswith(("s", "x", "z", "ch", "sh")):
+        if value.endswith("s") and not value.endswith(("ss", "us", "is")):
+            return value
+        if value.endswith("is"):
+            return f"{value[:-2]}es"
         return f"{value}es"
     return f"{value}s"
 
@@ -355,6 +373,7 @@ class BelongsTo:
     required: bool
     one_to_one: bool
     attribute: str | None = None
+    bidirectional: bool = True
 
     @property
     def name(self) -> str:
@@ -378,6 +397,9 @@ class BelongsTo:
 class Related:
     target: ModelInfo
     attribute: str
+    bidirectional: bool = True
+    association_table: str | None = None
+    owns_association: bool = True
 
     @property
     def name(self) -> str:
@@ -398,6 +420,15 @@ class Related:
     @property
     def singular(self) -> str:
         return self.target.singular
+
+
+@dataclass(frozen=True)
+class ModuleSnapshot:
+    fields: list[Field]
+    belongs_to: list[BelongsTo]
+    has_one: list[Related]
+    has_many: list[Related]
+    many_to_many: list[Related]
 
 
 def list_modules(root: Path) -> list[ModelInfo]:
@@ -451,7 +482,7 @@ def inspect_module(root: Path, module: str) -> ModelInfo:
                 module=module,
                 class_name=node.name,
                 table_name=table_name,
-                singular=camel_to_snake(base_name),
+                singular=singularize(camel_to_snake(base_name)),
             )
 
     raise CliError(f"No SQLAlchemy model with __tablename__ found in {path}")
@@ -494,3 +525,368 @@ def parse_belongs_to(raw: str) -> tuple[str, bool, bool]:
         )
 
     return target, required, one_to_one
+
+
+def _call_name(node: ast.AST) -> str | None:
+    if isinstance(node, ast.Call):
+        if isinstance(node.func, ast.Name):
+            return node.func.id
+        if isinstance(node.func, ast.Attribute):
+            return node.func.attr
+    return None
+
+
+def _keyword_value(call: ast.Call, name: str) -> ast.AST | None:
+    for keyword in call.keywords:
+        if keyword.arg == name:
+            return keyword.value
+    return None
+
+
+def _bool_keyword(call: ast.Call, name: str) -> bool:
+    value = _keyword_value(call, name)
+    return isinstance(value, ast.Constant) and value.value is True
+
+
+def _annotation_optional(annotation: ast.AST) -> bool:
+    text = ast.unparse(annotation)
+    return re.search(r"\bNone\b", text) is not None
+
+
+def _sql_type_from_node(node: ast.AST) -> tuple[str, int | None] | None:
+    if isinstance(node, ast.Name):
+        mapping = {
+            "Text": "text",
+            "Integer": "int",
+            "Float": "float",
+            "Boolean": "bool",
+            "Date": "date",
+            "Uuid": "uuid",
+            "JSON": "json",
+        }
+        return (mapping[node.id], None) if node.id in mapping else None
+
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+        name = node.func.id
+
+        if name == "String":
+            length = 255
+            if node.args and isinstance(node.args[0], ast.Constant):
+                length = int(node.args[0].value)
+            return "str", length
+
+        if name == "DateTime":
+            return "datetime", None
+
+        if name == "Numeric":
+            return "decimal", None
+
+    return None
+
+
+def _foreign_key_table(node: ast.AST) -> str | None:
+    for child in ast.walk(node):
+        if (
+            isinstance(child, ast.Call)
+            and isinstance(child.func, ast.Name)
+            and child.func.id == "ForeignKey"
+            and child.args
+            and isinstance(child.args[0], ast.Constant)
+            and isinstance(child.args[0].value, str)
+        ):
+            return child.args[0].value.split(".", 1)[0]
+    return None
+
+
+def _default_value(node: ast.AST, raw_type: str) -> str | None:
+    if raw_type == "decimal":
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id == "Decimal"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+        ):
+            return str(node.args[0].value)
+        return None
+
+    try:
+        value = ast.literal_eval(node)
+    except (ValueError, SyntaxError):
+        return None
+
+    if raw_type in {"str", "text", "enum"}:
+        return str(value)
+    if raw_type == "bool":
+        return "true" if value else "false"
+    if raw_type in {"int", "float"}:
+        return str(value)
+    return None
+
+
+def _enum_values_by_field(
+    root: Path,
+    module: str,
+    class_name: str,
+) -> dict[str, tuple[str, ...]]:
+    path = root / "src" / "modules" / module / "schema.py"
+    if not path.is_file():
+        return {}
+
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    target = f"{class_name}Create"
+    result: dict[str, tuple[str, ...]] = {}
+
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef) or node.name != target:
+            continue
+
+        for statement in node.body:
+            if not isinstance(statement, ast.AnnAssign):
+                continue
+            if not isinstance(statement.target, ast.Name):
+                continue
+
+            annotation = statement.annotation
+            if not (
+                isinstance(annotation, ast.Subscript)
+                and isinstance(annotation.value, ast.Name)
+                and annotation.value.id == "Literal"
+            ):
+                continue
+
+            slice_node = annotation.slice
+            elements = (
+                slice_node.elts
+                if isinstance(slice_node, ast.Tuple)
+                else [slice_node]
+            )
+            values: list[str] = []
+
+            for element in elements:
+                try:
+                    values.append(str(ast.literal_eval(element)))
+                except (ValueError, SyntaxError):
+                    pass
+
+            if values:
+                result[statement.target.id] = tuple(values)
+
+    return result
+
+
+def inspect_module_snapshot(root: Path, module: str) -> ModuleSnapshot:
+    info = inspect_module(root, module)
+    path = root / "src" / "modules" / module / "model.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    modules = list_modules(root)
+    by_table = {item.table_name: item for item in modules}
+    by_class = {item.class_name: item for item in modules}
+    enums = _enum_values_by_field(root, module, to_pascal(info.singular))
+
+    fields: list[Field] = []
+    fk_infos: dict[str, tuple[str, ModelInfo, bool, bool]] = {}
+    relationship_nodes: list[tuple[str, ast.AnnAssign]] = []
+
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+
+        table_name: str | None = None
+        for statement in node.body:
+            if isinstance(statement, ast.Assign):
+                for target in statement.targets:
+                    if isinstance(target, ast.Name) and target.id == "__tablename__":
+                        table_name = ast.literal_eval(statement.value)
+
+        if table_name != info.table_name:
+            continue
+
+        for statement in node.body:
+            if not isinstance(statement, ast.AnnAssign):
+                continue
+            if not isinstance(statement.target, ast.Name):
+                continue
+
+            name = statement.target.id
+            if name in RESERVED_FIELDS:
+                continue
+
+            value = statement.value
+            if not isinstance(value, ast.Call):
+                continue
+
+            call_name = _call_name(value)
+
+            if call_name == "relationship":
+                relationship_nodes.append((name, statement))
+                continue
+
+            if call_name != "mapped_column":
+                continue
+
+            fk_table = _foreign_key_table(value)
+
+            if fk_table is not None:
+                target = by_table.get(fk_table)
+                if target is None:
+                    table_singular = singularize(fk_table)
+                    target = ModelInfo(
+                        module=fk_table,
+                        class_name=f"{to_pascal(table_singular)}Model",
+                        table_name=fk_table,
+                        singular=table_singular,
+                    )
+                optional = _annotation_optional(statement.annotation)
+                nullable_node = _keyword_value(value, "nullable")
+                if isinstance(nullable_node, ast.Constant):
+                    optional = bool(nullable_node.value)
+                unique = _bool_keyword(value, "unique")
+                fk_infos[target.module] = (
+                    name,
+                    target,
+                    not optional,
+                    unique,
+                )
+                continue
+
+            type_node = value.args[0] if value.args else None
+            parsed_type = (
+                _sql_type_from_node(type_node)
+                if type_node is not None
+                else None
+            )
+            if parsed_type is None:
+                raise CliError(
+                    f"Cannot inspect column '{name}' in module '{module}'"
+                )
+
+            raw_type, length = parsed_type
+            enum_values = enums.get(name, ())
+
+            if enum_values:
+                raw_type = "enum"
+                length = None
+
+            optional = _annotation_optional(statement.annotation)
+            nullable_node = _keyword_value(value, "nullable")
+            if isinstance(nullable_node, ast.Constant):
+                optional = bool(nullable_node.value)
+
+            default_node = _keyword_value(value, "default")
+            default = (
+                _default_value(default_node, raw_type)
+                if default_node is not None
+                else None
+            )
+
+            fields.append(
+                build_field(
+                    name,
+                    raw_type,
+                    optional=optional,
+                    length=length,
+                    unique=_bool_keyword(value, "unique"),
+                    index=_bool_keyword(value, "index"),
+                    default=default,
+                    enum_values=enum_values,
+                )
+            )
+
+    belongs_to: list[BelongsTo] = []
+    has_one: list[Related] = []
+    has_many: list[Related] = []
+    many_to_many: list[Related] = []
+    consumed_fk: set[str] = set()
+
+    for attribute, statement in relationship_nodes:
+        annotation_text = ast.unparse(statement.annotation)
+        class_matches = re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*?Model)\b", annotation_text)
+        target = next(
+            (by_class[name] for name in class_matches if name in by_class),
+            None,
+        )
+        if target is None:
+            continue
+
+        value = statement.value
+        assert isinstance(value, ast.Call)
+        secondary_node = _keyword_value(value, "secondary")
+        is_list = re.search(r"\blist\s*\[", annotation_text) is not None
+        bidirectional = any(
+            keyword.arg in {"back_populates", "backref"}
+            for keyword in value.keywords
+        )
+
+        if secondary_node is not None:
+            association_table: str | None = None
+            owns_association = True
+            if isinstance(secondary_node, ast.Constant) and isinstance(
+                secondary_node.value, str
+            ):
+                association_table = secondary_node.value
+                owns_association = False
+            elif isinstance(secondary_node, ast.Name):
+                association_table = secondary_node.id
+            many_to_many.append(
+                Related(
+                    target=target,
+                    attribute=attribute,
+                    bidirectional=bidirectional,
+                    association_table=association_table,
+                    owns_association=owns_association,
+                )
+            )
+            continue
+
+        if not is_list and target.module in fk_infos:
+            _column_name, fk_target, required, one_to_one = fk_infos.pop(
+                target.module
+            )
+            consumed_fk.add(target.module)
+            belongs_to.append(
+                BelongsTo(
+                    target=fk_target,
+                    required=required,
+                    one_to_one=one_to_one,
+                    attribute=attribute,
+                    bidirectional=bidirectional,
+                )
+            )
+            continue
+
+        if is_list:
+            has_many.append(
+                Related(
+                    target=target,
+                    attribute=attribute,
+                    bidirectional=bidirectional,
+                )
+            )
+        else:
+            has_one.append(
+                Related(
+                    target=target,
+                    attribute=attribute,
+                    bidirectional=bidirectional,
+                )
+            )
+
+    for fk_target, (_column, target, required, one_to_one) in fk_infos.items():
+        if fk_target in consumed_fk:
+            continue
+        belongs_to.append(
+            BelongsTo(
+                target=target,
+                required=required,
+                one_to_one=one_to_one,
+            )
+        )
+
+    return ModuleSnapshot(
+        fields=fields,
+        belongs_to=belongs_to,
+        has_one=has_one,
+        has_many=has_many,
+        many_to_many=many_to_many,
+    )

@@ -12,7 +12,7 @@ COMMANDS = (
     CommandInfo(
         "init",
         "Generate a new modular FastAPI project.",
-        "modular init my-api --db sqlite",
+        "modular init",
     ),
     CommandInfo(
         "make:db",

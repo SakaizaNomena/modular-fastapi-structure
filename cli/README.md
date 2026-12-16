@@ -1,109 +1,108 @@
 # modular-api-cli
 
-CLI de scaffolding pour generer des projets FastAPI modulaires avec SQLAlchemy,
+CLI de scaffolding pour générer des projets FastAPI modulaires avec SQLAlchemy,
 Alembic et une authentification JWT optionnelle.
+
+- Paquet PyPI : `modular-api-cli`
+- Commande : `modular`
+
+## Prérequis
+
+- Python 3.12 ou supérieur
+- `uv` pour installer les dépendances des projets générés
+- Docker et Docker Compose pour `make:docker` (optionnel)
 
 ## Installation
 
-### Dans un projet existant (recommande)
-
-Depuis la racine du projet qui contient le dossier `cli/` :
+### Depuis PyPI (recommandé)
 
 ```bash
-uv add --dev ./cli
-uv run modular --help
-```
-
-`uv add --dev ./cli` doit etre lance depuis la racine du depot, pas depuis
-`cli/`. Une fois la CLI installee dans le projet, toutes les commandes
-s'executent avec `uv run modular ...` (ou `modular ...` si le `.venv` est
-active) :
-
-```bash
-uv run modular make:email
-```
-
-Pour utiliser la CLI dans un autre projet, donnez le chemin absolu vers `cli/` :
-
-```bash
-cd /chemin/vers/mon-projet
-uv add --dev /chemin/vers/modular-fastapi-structure/cli
-uv run modular --help
-```
-
-> N'utilisez pas `uv modular ...` : `uv` attend une sous-commande `uv`
-> (`uv run`, `uv add`, etc.). La bonne commande est `uv run modular ...`.
-
-### Installation globale
-
-Pour rendre `modular` disponible partout :
-
-```bash
-uv tool install ./cli
+pip install modular-api-cli
 modular --help
 ```
 
-### Depuis les sources (developpement)
-
-Depuis la racine du depot :
+Avec `uv`, vous pouvez aussi installer la CLI globalement :
 
 ```bash
-PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli --help
+uv tool install modular-api-cli
+modular --help
 ```
 
-## Guide de demarrage
+### Dans un projet
 
-1. Installer la CLI dans le projet :
+Pour ajouter la CLI aux dépendances de développement d'un projet :
 
 ```bash
-uv add --dev ./cli
-uv run modular list
+uv add --dev modular-api-cli
+uv run modular --help
 ```
 
-2. Generer un nouveau projet :
+Si la CLI est installée avec `pip` ou `uv tool install`, utilisez directement
+`modular`. Si elle est ajoutée au projet avec `uv add`, utilisez
+`uv run modular`.
+
+> N'utilisez pas `uv modular ...` : `uv` attend une sous-commande comme
+> `uv run` ou `uv add`. Utilisez `modular ...` ou `uv run modular ...`.
+
+## Guide de démarrage
+
+### 1. Vérifier l'installation
 
 ```bash
-uv run modular init mon-api --name "Mon API" --db sqlite
+modular list
 ```
 
-`init` cree `.env`, la configuration Alembic et le endpoint `/health`. Sans
-`--db`, l'installation des dependances n'est pas lancee automatiquement. Avec
-une base explicite (`--db sqlite`, `--db postgres`, etc.), `uv sync` est lance
-sauf avec `--no-install`.
+### 2. Générer un projet
 
-3. Utiliser la CLI dans le projet genere :
+Placez-vous dans le dossier racine (vide) du projet, puis lancez :
 
 ```bash
-cd mon-api
-uv add --dev /chemin/vers/modular-fastapi-structure/cli
-uv run modular make:email
-uv run modular make:upload
-uv run modular make:cache
-uv run modular make:queue
-uv run modular make:seed
-uv run modular make:docker
-uv run modular make:auth
-uv run modular make:module post --field title:str --field body:text?
+modular init
 uv run fastapi dev main.py
 ```
 
-4. Verifier le projet :
+Le nom du projet est déduit du nom du dossier courant. Un menu numéroté coloré
+(style Symfony) s'affiche pour choisir la base de données : cliquez sur un
+choix avec la souris, ou tapez son numéro (`2`) ou son nom (`mysql`) puis
+`Entrée`. `Entrée` seul sélectionne SQLite. Pour générer dans un
+sous-dossier, passez son nom : `modular init mon-api`. Si le dossier courant
+n'est pas vide, ajoutez `--force`.
+
+`init` crée `.env`, la configuration Alembic et l'endpoint `/health`. Le
+pilote de la base choisie est installé automatiquement avec `uv`, sauf avec
+`--no-install`. Sans terminal interactif et sans `--db`, la base par défaut est
+SQLite.
+
+### 3. Générer les services
 
 ```bash
-uv run modular list
-uv run modular doctor
-uv run pytest tests/test_email.py -q
+modular make:auth
+modular make:email
+modular make:upload
+modular make:cache
+modular make:queue
+modular make:seed
+modular make:docker
+```
+
+### 4. Lancer et tester le projet
+
+```bash
+uv run fastapi dev main.py
+uv run pytest
 ```
 
 ## Commandes
 
-Les exemples ci-dessous utilisent `modular`. Si vous avez installe la CLI avec
-`uv add --dev ./cli`, remplacez `modular` par `uv run modular`, par exemple :
-`uv run modular make:email`.
+Les commandes acceptent généralement `--path` pour cibler un autre projet :
+
+```bash
+modular make:email --path /chemin/vers/le/projet
+```
 
 ### `list`
 
-Liste toutes les commandes avec un resume et un exemple.
+Liste toutes les commandes avec un résumé et un exemple.
 
 ```bash
 modular list
@@ -111,23 +110,31 @@ modular list --no-examples
 ```
 
 `modular --help` affiche aussi la liste, et `modular <commande> --help` affiche
-l'aide detaillee.
+l'aide détaillée.
 
 ### `init`
 
 ```bash
-modular init mon-api --name "Mon API" --db sqlite
-modular init mon-api --db postgres --no-install
+modular init
+modular init mon-api
+modular init --db postgres --no-install
 ```
 
-Genere un projet pret a lancer, avec `.env`, Alembic, `/health` et la
-configuration de la base choisie.
+Génère un projet prêt à lancer, avec `.env`, Alembic, `/health` et la
+configuration de la base choisie. Sans argument, le projet est généré dans le
+dossier courant et son nom est déduit du dossier. Sans `--db`, un menu
+numéroté coloré (style Symfony) permet de choisir la base avec la souris ou
+au clavier en tapant son numéro ou son nom puis `Entrée`. Utilisez
+`--no-interaction` pour désactiver le menu.
 
 ### `make:db`
 
 Ajoute ou remplace la configuration SQLAlchemy/Alembic d'un projet existant.
+Sans `--db`, un menu numéroté coloré (style Symfony) permet également de
+choisir la base à la souris ou au clavier.
 
 ```bash
+modular make:db
 modular make:db --db postgres
 modular make:db --url "postgresql+asyncpg://user:pass@host/db" --no-install
 ```
@@ -139,6 +146,31 @@ modular make:module post --field title:str --field body:text?
 modular make:module post --interactive
 modular make:module comment --field body:text --belongs-to post
 ```
+
+Si le module existe déjà, la commande le met à jour directement : les colonnes
+et relations existantes sont conservées, puis le CLI demande le nom de la
+nouvelle colonne ou relation à ajouter (ou utilise les `--field` et relations
+fournis). Les colonnes existantes ne sont pas redemandées. `--force` régénère
+à la place le module à partir des seuls champs fournis. En mode interactif, le
+type de champ, le module cible et le type de relation s'affichent en listes
+cliquables (pour les relations : belongs-to/many-to-one, one-to-one, has-one,
+has-many/one-to-many, many-to-many), avec saisie clavier en secours.
+
+En mode interactif, après le choix du type de relation et des critères
+(nullable, etc.), le CLI demande comme Symfony MakerBundle s'il faut ajouter
+la propriété inverse dans le module cible, par exemple :
+`Do you want to add a new property to User to allow User to access Post objects (User.posts)?`.
+La réponse par défaut est oui. Si vous répondez non, la relation reste
+unidirectionnelle côté module courant.
+
+Quand la relation est bidirectionnelle, la propriété inverse et
+`back_populates` sont ajoutés dans le modèle cible (par exemple `User.posts`
+pour un `Post.user` many-to-one). La clé étrangère reste sur le côté
+propriétaire, et le côté inverse est aussi chargé et exposé dans l'API
+(`selectinload`, réponse imbriquée : `GET /api/v1/users/{id}` renvoie par
+exemple `posts`, tandis qu'un parent généré avec `--has-many` expose `books`).
+Les options non interactives `--belongs-to`, `--has-one`, `--has-many` et
+`--many-to-many` créent une relation bidirectionnelle par défaut.
 
 Types disponibles :
 
@@ -156,19 +188,19 @@ Types disponibles :
 | `json` | `meta:json?` | `JSON` / `dict[str, Any]` |
 | `enum` | `status:enum(draft|published)` | `String(50)` / `Literal[...]` |
 
-Ajoute `?` au type pour un champ nullable (`body:text?`).
+Ajoutez `?` au type pour un champ nullable (`body:text?`).
 
 Options de champ :
 
-- `unique` : contrainte d'unicite; les conflits renvoient `409`.
+- `unique` : contrainte d'unicité ; les conflits renvoient `409`.
 - `index` : index SQL.
-- `default=...` : valeur par defaut du modele et du schema de creation.
-- `default=` est supporte pour `str`, `text`, `enum`, `int`, `float`, `decimal`
-  et `bool`. Pour `enum`, la valeur doit etre un des choix.
-- `enum` est stocke en `String` avec un `Literal` Pydantic, sans contrainte CHECK.
+- `default=...` : valeur par défaut du modèle et du schéma de création.
+- `default=` est supporté pour `str`, `text`, `enum`, `int`, `float`, `decimal`
+  et `bool`. Pour `enum`, la valeur doit être l'un des choix.
+- `enum` est stocké en `String` avec un `Literal` Pydantic, sans contrainte CHECK.
 - `json` n'est pas filtrable par query string.
 
-Exemples :
+Exemple :
 
 ```bash
 modular make:module product \
@@ -180,15 +212,15 @@ modular make:module product \
   --field "published:bool:default=false"
 ```
 
-Les listes generent une pagination, une recherche texte, des filtres exacts et
+Les listes génèrent une pagination, une recherche texte, des filtres exacts et
 un tri (`?offset=0&limit=10&search=foo&sort=-id`). Exemple de filtre :
 `?status=draft&price=19.99`.
 
 ### `make:auth`
 
-Genere les modules `users`, `roles` et `auth`, puis installe `pwdlib[argon2]`
-et `pyjwt` (sauf avec `--no-install`). Le role `user` est cree automatiquement.
-Le CRUD `/api/v1/roles/` est protege par le role `admin`.
+Génère les modules `users`, `roles` et `auth`, puis installe `pwdlib[argon2]`
+et `pyjwt` (sauf avec `--no-install`). Le rôle `user` est créé automatiquement.
+Le CRUD `/api/v1/roles/` est protégé par le rôle `admin`.
 
 ```bash
 modular make:auth
@@ -196,31 +228,21 @@ modular make:auth
 
 ### `make:email`
 
-Genere un service d'envoi d'emails (`src/core/email.py`), ses tests et les
-variables SMTP dans `.env` et `.env.example`, sans ecraser les valeurs deja
-presentes. Installe `aiosmtplib` avec `uv` sauf avec `--no-install`.
+Génère un service d'envoi d'emails (`src/core/email.py`), ses tests et les
+variables SMTP dans `.env` et `.env.example`, sans écraser les valeurs déjà
+présentes. Installe `aiosmtplib` avec `uv` sauf avec `--no-install`.
 
 ```bash
-# depuis la racine du projet
-uv add --dev ./cli
-uv run modular make:email
-```
-
-Ou, si la CLI est deja installee dans le projet : `uv run modular make:email`.
-Pour tester la generation dans un autre dossier :
-
-```bash
-uv run modular make:email --path /chemin/vers/le/projet
-cd /chemin/vers/le/projet
-uv run pytest tests/test_email.py -q
+modular make:email
+modular make:email --path /chemin/vers/le/projet
 ```
 
 Options utiles : `--no-install` (ne pas ajouter `aiosmtplib`), `--force`
-(regenerer les fichiers), `--dry-run` (afficher sans ecrire).
+(régénérer les fichiers), `--dry-run` (afficher sans écrire).
 
-Variables ajoutees : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
+Variables ajoutées : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`,
 `SMTP_PASSWORD`, `SMTP_FROM`, `SMTP_STARTTLS`, `SMTP_USE_SSL` et
-`SMTP_TIMEOUT`. Utiliser soit `SMTP_STARTTLS=true`, soit `SMTP_USE_SSL=true`,
+`SMTP_TIMEOUT`. Utilisez soit `SMTP_STARTTLS=true`, soit `SMTP_USE_SSL=true`,
 pas les deux.
 
 ```python
@@ -236,24 +258,24 @@ await EmailService().send_email(
 
 ### `make:upload`
 
-Genere un service de stockage (`src/core/storage.py`), ses tests et la
+Génère un service de stockage (`src/core/storage.py`), ses tests et la
 configuration dans `.env` / `.env.example`. Deux backends sont disponibles :
 
 ```bash
-uv run modular make:upload
-uv run modular make:upload --backend s3
-uv run modular make:upload --path /chemin/vers/le/projet
+modular make:upload
+modular make:upload --backend s3
+modular make:upload --path /chemin/vers/le/projet
 ```
 
-- `--backend local` (defaut) : stockage dans `UPLOAD_DIR`, ajout de `uploads/`
-  au `.gitignore`, aucune dependance supplementaire.
+- `--backend local` (défaut) : stockage dans `UPLOAD_DIR`, ajout de `uploads/`
+  au `.gitignore`, aucune dépendance supplémentaire.
 - `--backend s3` : stockage compatible S3, installation de `boto3` sauf avec
   `--no-install`, variables `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT_URL`,
   `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` et `S3_PUBLIC_URL`.
 
 Variables communes : `UPLOAD_BACKEND`, `UPLOAD_DIR`, `UPLOAD_BASE_URL`,
-`UPLOAD_MAX_SIZE_MB`, `UPLOAD_ALLOWED_EXTENSIONS`. Les valeurs deja presentes
-dans `.env` ne sont pas ecrasees. Options : `--force`, `--dry-run`,
+`UPLOAD_MAX_SIZE_MB`, `UPLOAD_ALLOWED_EXTENSIONS`. Les valeurs déjà présentes
+dans `.env` ne sont pas écrasées. Options : `--force`, `--dry-run`,
 `--no-install`.
 
 ```python
@@ -272,17 +294,17 @@ print(stored.url)
 
 ### `make:cache`
 
-Genere un service de cache Redis (`src/core/cache.py`), ses tests et les
+Génère un service de cache Redis (`src/core/cache.py`), ses tests et les
 variables de configuration dans `.env` / `.env.example`. Installe `redis` avec
 `uv` sauf avec `--no-install`.
 
 ```bash
-uv run modular make:cache
-uv run modular make:cache --path /chemin/vers/le/projet
+modular make:cache
+modular make:cache --path /chemin/vers/le/projet
 ```
 
-Variables ajoutees : `REDIS_URL`, `CACHE_PREFIX`, `CACHE_DEFAULT_TTL` et
-`CACHE_ENABLED`. Les valeurs deja presentes dans `.env` ne sont pas ecrasees.
+Variables ajoutées : `REDIS_URL`, `CACHE_PREFIX`, `CACHE_DEFAULT_TTL` et
+`CACHE_ENABLED`. Les valeurs déjà présentes dans `.env` ne sont pas écrasées.
 Options : `--force`, `--dry-run`, `--no-install`.
 
 ```python
@@ -302,34 +324,34 @@ async def load_profile():
 profile = await cache.get_or_set_json("profile:1", load_profile, ttl=60)
 ```
 
-Valeurs par defaut : `CACHE_PREFIX=app`, `CACHE_DEFAULT_TTL=300` (secondes,
-`0` desactive l'expiration) et `CACHE_ENABLED=true`. Avec
-`CACHE_ENABLED=false`, les operations de cache sont des no-op.
+Valeurs par défaut : `CACHE_PREFIX=app`, `CACHE_DEFAULT_TTL=300` (secondes,
+`0` désactive l'expiration) et `CACHE_ENABLED=true`. Avec
+`CACHE_ENABLED=false`, les opérations de cache sont des no-op.
 
 ### `make:seed`
 
-Genere `src/database/seed.py` et `tests/test_seed.py`. Le script insere des
-donnees de demonstration dans les tables vides, respecte les cles etrangeres et
-les colonnes `unique`, et ignore les tables qui contiennent deja des lignes
+Génère `src/database/seed.py` et `tests/test_seed.py`. Le script insère des
+données de démonstration dans les tables vides, respecte les clés étrangères et
+les colonnes `unique`, et ignore les tables qui contiennent déjà des lignes
 (relance idempotente).
 
 ```bash
-uv run modular make:seed
+modular make:seed
 uv run python -m src.database.seed
 ```
 
-Le script applique les migrations puis affiche le nombre de lignes creees par
+Le script applique les migrations puis affiche le nombre de lignes créées par
 table. Options : `--force`, `--dry-run`.
 
 ### `make:queue`
 
-Genere un service de file de taches arq (`src/core/queue.py`), un worker
+Génère un service de file de tâches arq (`src/core/queue.py`), un worker
 (`src/worker.py`), ses tests et les variables `REDIS_URL`, `QUEUE_NAME`,
 `QUEUE_ENABLED` dans `.env` / `.env.example`. Installe `arq` avec `uv` sauf
 avec `--no-install`.
 
 ```bash
-uv run modular make:queue
+modular make:queue
 ```
 
 ```python
@@ -338,32 +360,32 @@ from src.core.queue import QueueService
 job_id = await QueueService().enqueue("example_task", "hello")
 ```
 
-Lancer le worker dans un autre terminal :
+Lancez le worker dans un autre terminal :
 
 ```bash
 uv run arq src.worker.WorkerSettings
 ```
 
 Options : `--force`, `--dry-run`, `--no-install`. `QUEUE_ENABLED=false`
-desactive l'enqueue. Le worker expose `ping` et `example_task` comme exemples a
-etendre dans `src/worker.py`.
+désactive l'enqueue. Le worker expose `ping` et `example_task` comme exemples à
+étendre dans `src/worker.py`.
 
 ### `make:docker`
 
-Genere `Dockerfile`, `.dockerignore` et `docker-compose.yml` pour le projet :
+Génère `Dockerfile`, `.dockerignore` et `docker-compose.yml` pour le projet :
 
 ```bash
-uv run modular make:docker
-uv run modular make:docker --path /chemin/vers/le/projet
+modular make:docker
+modular make:docker --path /chemin/vers/le/projet
 ```
 
-La base de donnees est detectee depuis `DATABASE_URL` dans `.env` (ou forcee
+La base de données est détectée depuis `DATABASE_URL` dans `.env` (ou forcée
 avec `--db sqlite|postgres|mysql|mariadb|mssql|oracle`). Un service `db` avec
-healthcheck et volume persistant est ajoute pour SQLite, PostgreSQL, MySQL et
-MariaDB. Un service Redis est ajoute automatiquement si `src/core/cache.py` ou
-`src/core/queue.py` existe (ou avec `--redis`, desactive avec `--no-redis`). Un volume `uploads`
-est ajoute si `make:upload` est en backend local. Options : `--force`,
-`--dry-run`.
+healthcheck et volume persistant est ajouté pour SQLite, PostgreSQL, MySQL et
+MariaDB. Un service Redis est ajouté automatiquement si `src/core/cache.py` ou
+`src/core/queue.py` existe (ou avec `--redis`, désactivé avec `--no-redis`). Un
+volume `uploads` est ajouté si `make:upload` est en backend local. Options :
+`--force`, `--dry-run`.
 
 ```bash
 docker compose up --build
@@ -376,8 +398,8 @@ docker compose down
 modular make:admin
 ```
 
-Demande l'email puis le mot de passe (saisie masquee), cree le role `admin` si
-necessaire, puis cree ou promeut l'utilisateur.
+Demande l'email puis le mot de passe (saisie masquée), crée le rôle `admin` si
+nécessaire, puis crée ou promeut l'utilisateur.
 
 ### Migrations
 
@@ -394,24 +416,24 @@ modular rollback 1
 modular doctor
 ```
 
-Verifie le projet, la base, `.env`, le `.venv`, les dependances et les
+Vérifie le projet, la base, `.env`, le `.venv`, les dépendances et les
 migrations en attente.
 
 ### `upgrade`
 
-Met a niveau l'outillage d'un projet existant sans ecraser les fichiers
-personnalises :
+Met à niveau l'outillage d'un projet existant sans écraser les fichiers
+personnalisés :
 
 ```bash
 modular upgrade
 modular upgrade --dry-run
 ```
 
-La commande ajoute `ruff` et `pre-commit` aux dependances de dev, cree le
+La commande ajoute `ruff` et `pre-commit` aux dépendances de dev, crée le
 fichier `.pre-commit-config.yaml` et le `README.md` s'ils manquent, et ajoute
 la configuration Ruff si elle est absente.
 
-## Tests du projet genere
+## Tests du projet généré
 
 ```bash
 uv run pytest
@@ -419,7 +441,7 @@ TEST_DATABASE_URL="postgresql+asyncpg://user:pass@localhost:5432/db" \
   uv run pytest
 ```
 
-## Developpement
+## Développement de la CLI
 
 ```bash
 cd cli
@@ -427,8 +449,14 @@ uv sync
 uv run pytest -q
 ```
 
+Pour lancer la CLI depuis les sources, sans installation :
+
+```bash
+PYTHONPATH=cli/src uv run --project cli python -m modular_api_cli --help
+```
+
 ## Environnement Python du projet
 
-Les commandes qui executent du code dans le projet genere utilisent le
-`.venv` du projet. Si aucun `.venv` n'existe, lancez `uv sync` ou definissez
+Les commandes qui exécutent du code dans le projet généré utilisent le
+`.venv` du projet. Si aucun `.venv` n'existe, lancez `uv sync` ou définissez
 `MODULAR_PYTHON=/chemin/vers/python`.

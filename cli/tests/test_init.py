@@ -38,6 +38,11 @@ def test_init_generates_project(tmp_path):
     source = (target / "src" / "api" / "routes.py").read_text(encoding="utf-8")
     assert "_MODULES_DIR" in source
 
+    base = (target / "src" / "database" / "base.py").read_text(encoding="utf-8")
+    assert "naming_convention=NAMING_CONVENTION" in base
+    assert '"fk": "fk_%(table_name)s_%(column_0_name)s_%(refered_table_name)s"' not in base
+    assert '"fk": "fk_%(table_name)s_%(column_0_name)s_%(referred_table_name)s"' in base
+
     env = (target / ".env").read_text(encoding="utf-8")
     assert "DATABASE_URL=sqlite+aiosqlite:///./database.db" in env
     assert "# DATABASE_URL=postgresql+asyncpg://" in env
@@ -123,3 +128,31 @@ def test_init_dry_run_writes_nothing(tmp_path):
 
     assert result.exit_code == 0, result.output
     assert not target.exists()
+
+
+def test_init_in_current_directory_omits_cd_hint(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+
+    result = runner.invoke(app, ["init", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "  cd " not in result.output
+
+
+def test_init_interactive_accepts_index_and_retries(tmp_path):
+    target = tmp_path / "mariadb"
+
+    result = runner.invoke(
+        app,
+        ["init", str(target), "--interactive", "--no-install"],
+        input="99\n3\n",
+    )
+
+    assert result.exit_code == 0, result.output
+    assert "[0] SQLite (sqlite)" in result.output
+    assert "[3] MariaDB (mariadb)" in result.output
+    assert 'Invalid database "99"' in result.output
+
+    env = (target / ".env").read_text(encoding="utf-8")
+    assert "# Active database: MariaDB." in env
+    assert "\nDATABASE_URL=mariadb+aiomysql://" in env

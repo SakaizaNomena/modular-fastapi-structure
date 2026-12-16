@@ -121,7 +121,9 @@ def init_command(
         )
         typer.echo("")
         typer.echo("Next steps:")
-        typer.echo(f"  cd {target}")
+
+        if target != Path.cwd().resolve():
+            typer.echo(f"  cd {target}")
 
         if not should_install or dry_run:
             if database.extra:

@@ -3,6 +3,7 @@ import pytest
 from modular_api_cli.naming import (
     parse_fields,
     pluralize,
+    singularize,
     to_pascal,
     validate_module_name,
 )
@@ -17,10 +18,32 @@ from modular_api_cli.support import CliError
         ("box", "boxes"),
         ("dish", "dishes"),
         ("day", "days"),
+        ("posts", "posts"),
+        ("categories", "categories"),
+        ("status", "statuses"),
+        ("analysis", "analyses"),
     ],
 )
 def test_pluralize(value, expected):
     assert pluralize(value) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("post", "post"),
+        ("posts", "post"),
+        ("category", "category"),
+        ("categories", "category"),
+        ("status", "status"),
+        ("statuses", "status"),
+        ("analysis", "analysis"),
+        ("analyses", "analysis"),
+        ("users", "user"),
+    ],
+)
+def test_singularize(value, expected):
+    assert singularize(value) == expected
 
 
 def test_to_pascal():

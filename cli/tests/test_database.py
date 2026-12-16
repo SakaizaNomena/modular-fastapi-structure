@@ -98,3 +98,28 @@ def test_install_database_can_be_skipped(tmp_path, monkeypatch):
     )
 
     assert calls == []
+
+
+def test_parse_mouse_click_only_accepts_left_button_press():
+    assert database._parse_mouse_click("ESC[<0;12;4M") == (12, 4)
+    assert database._parse_mouse_click("ESC[<0;12;4m") is None
+    assert database._parse_mouse_click("ESC[<64;12;4M") is None
+    assert database._parse_mouse_click("ESC[<2;12;4M") is None
+
+
+def test_option_index_for_mouse_row():
+    assert database._option_index_for_row(2, 8, 6) == 0
+    assert database._option_index_for_row(4, 8, 6) == 2
+    assert database._option_index_for_row(7, 8, 6) == 5
+    assert database._option_index_for_row(8, 8, 6) is None
+    assert database._option_index_for_row(1, 8, 6) is None
+
+
+def test_menu_render_uses_crlf_in_raw_mode(capsys):
+    options = tuple(database.DATABASES.values())
+
+    database._render_database_menu(options)
+
+    output = capsys.readouterr().out
+    assert "\r\n" in output
+    assert "\n" not in output.replace("\r\n", "")
